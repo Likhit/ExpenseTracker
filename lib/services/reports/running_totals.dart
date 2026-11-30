@@ -42,3 +42,17 @@ Map<CurrencyCode, List<SeriesPoint>> runningTotals(QueryResult result) {
   }
   return series;
 }
+
+/// The part of [points] from [start]'s day on, opening with the total carried
+/// into that day. All of them when [start] is null.
+List<SeriesPoint> seriesFrom(List<SeriesPoint> points, DateTime? start) {
+  if (start == null) return points;
+  final day = DateTime.utc(start.year, start.month, start.day);
+  final before = points.where((p) => p.date.isBefore(day)).lastOrNull;
+  final after = points.where((p) => !p.date.isBefore(day));
+  return [
+    if (before != null && after.firstOrNull?.date != day)
+      SeriesPoint(day, before.value),
+    ...after,
+  ];
+}

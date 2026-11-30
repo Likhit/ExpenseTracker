@@ -61,4 +61,24 @@ void main() {
       usd: [point(1, '100')],
     });
   });
+
+  group('seriesFrom', () {
+    final points = [point(1, '100'), point(5, '70'), point(9, '80')];
+
+    test('opens with the total carried in', () {
+      expect(seriesFrom(points, DateTime(2026, 6, 6, 9)),
+          [point(6, '70'), point(9, '80')]);
+      expect(seriesFrom(points, DateTime(2026, 6, 20)), [point(20, '80')]);
+    });
+
+    test('carries nothing in on a day that has its own total', () {
+      expect(seriesFrom(points, DateTime(2026, 6, 5)),
+          [point(5, '70'), point(9, '80')]);
+    });
+
+    test('starts with the series when that is later', () {
+      expect(seriesFrom(points, DateTime(2026)), points);
+      expect(seriesFrom(points, null), points);
+    });
+  });
 }

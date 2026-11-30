@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'income_expense_report_screen.dart';
+import 'net_worth_report_screen.dart';
 import 'spending_report_screen.dart';
 
 /// Hub listing every report.
@@ -24,6 +25,12 @@ class ReportsScreen extends StatelessWidget {
               title: 'Income vs expenses',
               subtitle: 'What comes in and goes out, by month or week',
               builder: IncomeExpenseReportScreen.new,
+            ),
+            _ReportCard(
+              icon: Icons.show_chart,
+              title: 'Net worth trend',
+              subtitle: 'What you own minus what you owe, over time',
+              builder: NetWorthReportScreen.new,
             ),
           ],
         ),
