@@ -56,6 +56,9 @@ class Settings extends _$Settings {
   Future<void> setThemeMode(AppThemeMode mode) =>
       _update(_current.copyWith(themeMode: mode));
 
+  Future<void> setDashboardPeriod(DashboardPeriod period) =>
+      _update(_current.copyWith(dashboardPeriod: period));
+
   Future<void> completeOnboarding() =>
       _update(_current.copyWith(onboardingComplete: true));
 }

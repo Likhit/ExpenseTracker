@@ -11,16 +11,21 @@
 ///   back to the first active fiat).
 enum AppThemeMode { system, light, dark }
 
+/// The span the dashboard sums up and compares with the one before it.
+enum DashboardPeriod { month, week }
+
 class AppSettings {
   final String? syncFolder;
   final String? defaultCurrencyCode;
   final AppThemeMode themeMode;
+  final DashboardPeriod dashboardPeriod;
   final bool onboardingComplete;
 
   const AppSettings({
     this.syncFolder,
     this.defaultCurrencyCode,
     this.themeMode = AppThemeMode.system,
+    this.dashboardPeriod = DashboardPeriod.month,
     this.onboardingComplete = false,
   });
 
@@ -32,6 +37,7 @@ class AppSettings {
     Object? syncFolder = _unset,
     Object? defaultCurrencyCode = _unset,
     AppThemeMode? themeMode,
+    DashboardPeriod? dashboardPeriod,
     bool? onboardingComplete,
   }) =>
       AppSettings(
@@ -42,6 +48,7 @@ class AppSettings {
             ? this.defaultCurrencyCode
             : defaultCurrencyCode as String?,
         themeMode: themeMode ?? this.themeMode,
+        dashboardPeriod: dashboardPeriod ?? this.dashboardPeriod,
         onboardingComplete: onboardingComplete ?? this.onboardingComplete,
       );
 
@@ -49,6 +56,7 @@ class AppSettings {
         'syncFolder': syncFolder,
         'defaultCurrencyCode': defaultCurrencyCode,
         'themeMode': themeMode.name,
+        'dashboardPeriod': dashboardPeriod.name,
         'onboardingComplete': onboardingComplete,
       };
 
@@ -57,6 +65,9 @@ class AppSettings {
         defaultCurrencyCode: json['defaultCurrencyCode'] as String?,
         themeMode: AppThemeMode.values.asNameMap()[json['themeMode']] ??
             AppThemeMode.system,
+        dashboardPeriod: DashboardPeriod.values
+                .asNameMap()[json['dashboardPeriod']] ??
+            DashboardPeriod.month,
         onboardingComplete: json['onboardingComplete'] as bool? ?? false,
       );
 
@@ -66,9 +77,11 @@ class AppSettings {
       other.syncFolder == syncFolder &&
       other.defaultCurrencyCode == defaultCurrencyCode &&
       other.themeMode == themeMode &&
+      other.dashboardPeriod == dashboardPeriod &&
       other.onboardingComplete == onboardingComplete;
 
   @override
   int get hashCode =>
-      Object.hash(syncFolder, defaultCurrencyCode, themeMode, onboardingComplete);
+      Object.hash(
+      syncFolder, defaultCurrencyCode, themeMode, dashboardPeriod, onboardingComplete);
 }

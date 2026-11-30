@@ -26,6 +26,7 @@ void main() {
         syncFolder: '/home/user/Drive/expenses',
         defaultCurrencyCode: 'EUR',
         themeMode: AppThemeMode.dark,
+        dashboardPeriod: DashboardPeriod.week,
         onboardingComplete: true,
       );
       await store.save(written);

@@ -53,6 +53,12 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => _editDefaultCurrency(context, ref, settings),
           ),
           ListTile(
+            leading: const Icon(Icons.date_range_outlined),
+            title: const Text('Dashboard period'),
+            subtitle: Text(_periodLabel(settings.dashboardPeriod)),
+            onTap: () => _editPeriod(context, ref, settings),
+          ),
+          ListTile(
             leading: const Icon(Icons.brightness_6_outlined),
             title: const Text('Theme'),
             subtitle: Text(_themeLabel(settings.themeMode)),
@@ -172,33 +178,49 @@ class SettingsScreen extends ConsumerWidget {
 
   Future<void> _editTheme(
       BuildContext context, WidgetRef ref, AppSettings settings) async {
-    final mode = await showDialog<AppThemeMode>(
-      context: context,
-      builder: (_) => SimpleDialog(
-        title: const Text('Theme'),
-        children: [
-          RadioGroup<AppThemeMode>(
-            groupValue: settings.themeMode,
-            onChanged: (v) => Navigator.pop(context, v),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final m in AppThemeMode.values)
-                  RadioListTile<AppThemeMode>(
-                    value: m,
-                    title: Text(_themeLabel(m)),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+    final mode = await _pickOne(context, 'Theme', AppThemeMode.values,
+        settings.themeMode, _themeLabel);
     if (mode != null) {
       await ref.read(settingsProvider.notifier).setThemeMode(mode);
     }
   }
+
+  Future<void> _editPeriod(
+      BuildContext context, WidgetRef ref, AppSettings settings) async {
+    final period = await _pickOne(context, 'Dashboard period',
+        DashboardPeriod.values, settings.dashboardPeriod, _periodLabel);
+    if (period != null) {
+      await ref.read(settingsProvider.notifier).setDashboardPeriod(period);
+    }
+  }
+
+  Future<T?> _pickOne<T>(BuildContext context, String title, List<T> options,
+          T current, String Function(T) label) =>
+      showDialog<T>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: Text(title),
+          children: [
+            RadioGroup<T>(
+              groupValue: current,
+              onChanged: (v) => Navigator.pop(context, v),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final option in options)
+                    RadioListTile<T>(value: option, title: Text(label(option))),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
 }
+
+String _periodLabel(DashboardPeriod p) => switch (p) {
+      DashboardPeriod.month => 'Month',
+      DashboardPeriod.week => 'Week',
+    };
 
 String _themeLabel(AppThemeMode m) => switch (m) {
       AppThemeMode.system => 'System',

@@ -59,6 +59,22 @@ void main() {
       expect(find.text('Dark'), findsOneWidget);
     });
 
+    testWidgets('dashboard period selection persists', (tester) async {
+      final store = await seededStore(tester);
+      await pumpWithLedger(tester, const SettingsScreen(),
+          settingsStore: store);
+      expect(find.text('Month'), findsOneWidget);
+
+      await tester.tap(find.text('Dashboard period'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Week'));
+      await drain(tester);
+
+      expect((await readSettings(tester, store)).dashboardPeriod,
+          DashboardPeriod.week);
+      expect(find.text('Week'), findsOneWidget);
+    });
+
     testWidgets('default currency selection persists', (tester) async {
       final store = await seededStore(tester);
       await pumpWithLedger(tester, const SettingsScreen(),
