@@ -9,6 +9,7 @@ import '../models/transaction.dart';
 import '../services/ledger_service.dart';
 import '../services/ledger_state.dart';
 import '../services/seed_currencies.dart';
+import 'no_retry.dart';
 import 'settings_provider.dart';
 
 part 'ledger_provider.g.dart';
@@ -22,7 +23,7 @@ part 'ledger_provider.g.dart';
 /// folder via [Settings.selectAsync] so unrelated settings changes (theme,
 /// default currency) don't rebuild the whole ledger — only repointing the sync
 /// folder does.
-@Riverpod(keepAlive: true)
+@Riverpod(keepAlive: true, retry: noRetry)
 Future<LedgerService> ledger(Ref ref) async {
   final syncFolder =
       await ref.watch(settingsProvider.selectAsync((s) => s.syncFolder));

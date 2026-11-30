@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'providers/ledger_provider.dart';
 import 'providers/settings_provider.dart';
 import 'services/app_settings.dart';
+import 'ui/screens/ledger_error_screen.dart';
 import 'ui/screens/loading_screen.dart';
 import 'ui/screens/onboarding/onboarding_screen.dart';
 import 'ui/widgets/app_shell.dart';
@@ -61,16 +62,10 @@ class _RootGate extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ledger = ref.watch(ledgerProvider);
     return ledger.when(
+      // "Try again" must visibly do something.
+      skipLoadingOnRefresh: false,
       loading: () => const LoadingScreen(),
-      error: (err, _) => Scaffold(
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text('Failed to load ledger:\n$err',
-                textAlign: TextAlign.center),
-          ),
-        ),
-      ),
+      error: (err, _) => LedgerErrorScreen(error: err),
       data: (_) {
         // First-launch gate: show onboarding until it's marked complete.
         final onboarded = ref.watch(

@@ -1,4 +1,3 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -8,6 +7,7 @@ import '../../../models/currency.dart';
 import '../../../models/ids.dart';
 import '../../../providers/ledger_provider.dart';
 import '../../../providers/settings_provider.dart';
+import '../../sync_folder_picker.dart';
 
 const _uuid = Uuid();
 
@@ -254,17 +254,7 @@ class _SyncFolderStep extends ConsumerWidget {
           runSpacing: 8,
           children: [
             OutlinedButton.icon(
-              onPressed: () async {
-                // pickDirectory() returns a content:// URI on Android, which JsonlStore
-                // can't open; migrating needs a storage decision first.
-                // ignore: deprecated_member_use
-                final picked = await FilePicker.getDirectoryPath(
-                  dialogTitle: 'Choose a sync folder',
-                );
-                if (picked != null) {
-                  await ref.read(settingsProvider.notifier).setSyncFolder(picked);
-                }
-              },
+              onPressed: () => chooseSyncFolder(context, ref),
               icon: const Icon(Icons.drive_folder_upload_outlined),
               label: const Text('Choose sync folder'),
             ),

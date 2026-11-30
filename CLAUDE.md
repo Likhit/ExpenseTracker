@@ -80,6 +80,7 @@ lib/
       reports_screen.dart           # placeholder
       settings_screen.dart
       loading_screen.dart           # splash while ledgerProvider resolves
+      ledger_error_screen.dart      # ledger failed to open: retry / other folder / local only
       conflict_screen.dart          # side-by-side resolution of EntityConflicts
     widgets/
       app_shell.dart                # adaptive nav (NavigationBar < 600px, NavigationRail >=)
@@ -387,7 +388,7 @@ A single hub with cards/tiles for each report. Tapping a card opens the drilldow
 Every report shares a top filter bar (date range, account, category). Filter state persists between navigations.
 
 #### Settings
-- **Sync folder** — current path, "Change folder" (file picker), sync status indicator.
+- **Sync folder** — current path, "Change folder" (file picker), sync status indicator. A picked folder is only saved once `checkSyncFolder` has proved it usable (`chooseSyncFolder`); file-opening providers use `retry: noRetry` so failures show immediately.
 - **Currencies** — opens currencies list.
 - **Categories** — opens categories list.
 - **Budgets** — opens budget editing screen (Phase 3.5).

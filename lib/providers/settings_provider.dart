@@ -7,13 +7,14 @@ import 'package:sembast/sembast_io.dart';
 import '../app_info.dart';
 import '../services/app_settings.dart';
 import '../services/settings_store.dart';
+import 'no_retry.dart';
 
 part 'settings_provider.g.dart';
 
 /// The [SettingsStore] for the app, backed by a file-based sembast database
 /// under the app-support directory. `keepAlive` because settings live for the
 /// whole session; tests override this with an in-memory store.
-@Riverpod(keepAlive: true)
+@Riverpod(keepAlive: true, retry: noRetry)
 Future<SettingsStore> settingsStore(Ref ref) async {
   final dir = await getApplicationSupportDirectory();
   final appDir = Directory('${dir.path}/$appName');
@@ -28,7 +29,7 @@ Future<SettingsStore> settingsStore(Ref ref) async {
 /// store, then updates [state] so listeners rebuild.
 ///
 /// `keepAlive` — the ledger and the theme both depend on it for the session.
-@Riverpod(keepAlive: true)
+@Riverpod(keepAlive: true, retry: noRetry)
 class Settings extends _$Settings {
   @override
   Future<AppSettings> build() async {

@@ -1,4 +1,3 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,6 +5,7 @@ import '../../providers/ledger_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/app_settings.dart';
 import '../../services/ledger_state.dart';
+import '../sync_folder_picker.dart';
 import 'categories_screen.dart';
 import 'currencies_screen.dart';
 
@@ -100,18 +100,12 @@ class SettingsScreen extends ConsumerWidget {
         ),
       ),
     );
-    if (action == null) return;
-    final notifier = ref.read(settingsProvider.notifier);
+    if (action == null || !context.mounted) return;
     switch (action) {
       case _SyncFolderAction.choose:
-        // pickDirectory() returns a content:// URI on Android, which JsonlStore
-        // can't open; migrating needs a storage decision first.
-        // ignore: deprecated_member_use
-        final picked = await FilePicker.getDirectoryPath(
-            dialogTitle: 'Choose a sync folder');
-        if (picked != null) await notifier.setSyncFolder(picked);
+        await chooseSyncFolder(context, ref);
       case _SyncFolderAction.local:
-        await notifier.setSyncFolder(null);
+        await ref.read(settingsProvider.notifier).setSyncFolder(null);
     }
   }
 
