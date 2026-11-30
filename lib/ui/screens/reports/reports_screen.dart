@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'balances_report_screen.dart';
 import 'income_expense_report_screen.dart';
 import 'net_worth_report_screen.dart';
 import 'spending_report_screen.dart';
@@ -31,6 +32,12 @@ class ReportsScreen extends StatelessWidget {
               title: 'Net worth trend',
               subtitle: 'What you own minus what you owe, over time',
               builder: NetWorthReportScreen.new,
+            ),
+            _ReportCard(
+              icon: Icons.account_balance_outlined,
+              title: 'Account balances',
+              subtitle: 'What every account holds, today or on a date',
+              builder: BalancesReportScreen.new,
             ),
           ],
         ),

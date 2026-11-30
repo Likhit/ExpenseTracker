@@ -100,7 +100,6 @@ lib/
       transactions_list.dart        # grouped list, for all or one account
       app_shell.dart                # adaptive nav (NavigationBar < 600px, NavigationRail >=)
       conflict_gate.dart            # swaps the app for ConflictScreen while conflicted
-      coming_soon.dart              # shared placeholder body
 ```
 
 ### Key Dependencies
@@ -398,7 +397,7 @@ A single hub with cards/tiles for each report. Tapping a card opens the drilldow
 - **Income vs expense over time** — income and expenses side by side per month/week, switchable, with a table of exact figures, per currency. Powered by `ledger.query(filter, groupBy: [byTime(month), byTransactionType])`.
 - **Net worth trend** — asset and liability balances summed over time, one line chart per currency. Time-bucketed.
 - **Budget vs actual** — per-category budget set in Settings; progress bar per category for the current period.
-- **Account balances** — grouped view of every asset/liability account's current balance with multi-currency support.
+- **Account balances** — grouped view of every asset/liability account's current balance with multi-currency support; a date range shows the balances at its end.
 
 Every report shares a top filter bar (date range, account, category). Filter state persists between navigations.
 
