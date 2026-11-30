@@ -89,7 +89,7 @@ lib/
       transaction_details_screen.dart
       accounts_screen.dart
       account_details_screen.dart
-      reports_screen.dart           # placeholder
+      reports/                      # hub, shared report scaffold, one file per report
       settings_screen.dart
       loading_screen.dart           # splash while ledgerProvider resolves
       ledger_error_screen.dart      # ledger failed to open: retry / other folder / local only
@@ -394,7 +394,7 @@ Same shape as Expense, but step 3 is the *destination* account (where the money 
 #### Reports
 A single hub with cards/tiles for each report. Tapping a card opens the drilldown.
 
-- **Spending by category** — pie or bar chart of expenses grouped by category at depth 1; tap a slice to drill in to depth 2, then to the underlying transactions. Powered by `ledger.query(filter, groupBy: [byCategory(depth: …)])`.
+- **Spending by category** — ranked bars of expenses grouped by category, per currency; tap a category to break it down further, then to the underlying transactions. Powered by `ledger.query(filter, groupBy: [byCurrency, byCategory(depth: …), …])`.
 - **Income vs expense over time** — stacked bar chart per month/week, configurable. Powered by `ledger.query(filter, groupBy: [byTime(month), byTransactionType])`.
 - **Net worth trend** — asset and liability balances summed over time, one line chart per currency. Time-bucketed.
 - **Budget vs actual** — per-category budget set in Settings; progress bar per category for the current period.

@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../screens/accounts_screen.dart';
 import '../screens/home_screen.dart';
-import '../screens/reports_screen.dart';
+import '../screens/reports/reports_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/transactions_screen.dart';
 
