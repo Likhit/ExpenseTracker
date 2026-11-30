@@ -402,3 +402,5 @@ hs_err_pid*
 # everyone, contrary to the boilerplate's library-oriented default.
 !pubspec.lock
 
+# Made-up ledger written by tool/generate_fake_data.dart.
+/fake_data/

@@ -24,6 +24,7 @@ After completing each implementation phase:
 - `flutter test` — unit + widget tests
 - `flutter test integration_test/` — integration tests (needs running emulator or Linux desktop)
 - `flutter analyze` — static analysis
+- `dart run tool/generate_fake_data.dart` — fill `fake_data/` (gitignored) with a made-up ledger; pick it as the sync folder to try the app on it
 - `flutter pub run build_runner build` — regenerate freezed/json_serializable code (use `flutter pub run`, not `dart run`, since the dev shell needs Flutter)
 
 ## Architecture
