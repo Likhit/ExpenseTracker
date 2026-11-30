@@ -282,5 +282,27 @@ void main() {
       await drain(tester);
       expect(find.text('Lunch'), findsOneWidget);
     });
+
+    testWidgets('a named date range filters the list', (tester) async {
+      await pumpWithLedger(
+        tester,
+        const TransactionsScreen(),
+        seed: (l) async {
+          await l.save(usd());
+          await l.save(chase());
+          final today = DateTime.now();
+          await l.save(expense(id: 'new', amount: '1', description: 'New')
+              .copyWith(date: today));
+          await l.save(expense(id: 'old', amount: '1', description: 'Old')
+              .copyWith(date: DateTime(today.year - 2)));
+        },
+      );
+      await tester.tap(find.text('Date'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('This month'));
+      await drain(tester);
+      expect(find.text('New'), findsOneWidget);
+      expect(find.text('Old'), findsNothing);
+    });
   });
 }

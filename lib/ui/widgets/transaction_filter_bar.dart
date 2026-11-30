@@ -8,6 +8,7 @@ import '../../models/ids.dart';
 import '../../models/transaction.dart';
 import '../../providers/ledger_provider.dart';
 import '../../providers/transactions_filter_provider.dart';
+import '../format/account_display.dart';
 import '../format/transaction_display.dart';
 
 /// Filter chip bar across the top of the transactions list. Each chip opens a
@@ -17,9 +18,15 @@ class TransactionsFilterBar extends ConsumerWidget {
   final TransactionsFilter filter;
   final ValueChanged<TransactionsFilter> onChanged;
 
+  /// Reports that can't be filtered by type or category hide those chips.
+  final bool showTypes;
+  final bool showCategories;
+
   const TransactionsFilterBar({
     required this.filter,
     required this.onChanged,
+    this.showTypes = true,
+    this.showCategories = true,
     super.key,
   });
 
@@ -30,14 +37,16 @@ class TransactionsFilterBar extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Row(
         children: [
-          _Chip(
-            label: _typeChipLabel(filter.types),
-            selected: filter.types != null,
-            onTap: () => _pickTypes(context),
-            onClear:
-                filter.types == null ? null : () => _emitClear(_Field.types),
-          ),
-          const SizedBox(width: 8),
+          if (showTypes) ...[
+            _Chip(
+              label: _typeChipLabel(filter.types),
+              selected: filter.types != null,
+              onTap: () => _pickTypes(context),
+              onClear:
+                  filter.types == null ? null : () => _emitClear(_Field.types),
+            ),
+            const SizedBox(width: 8),
+          ],
           _Chip(
             label: _accountChipLabel(filter.accounts,
                 ref.watch(accountsProvider).value ?? const []),
@@ -48,16 +57,18 @@ class TransactionsFilterBar extends ConsumerWidget {
                 : () => _emitClear(_Field.accounts),
           ),
           const SizedBox(width: 8),
-          _Chip(
-            label: _categoryChipLabel(filter.categories,
-                ref.watch(categoriesProvider).value ?? const []),
-            selected: filter.categories != null,
-            onTap: () => _pickCategories(context, ref),
-            onClear: filter.categories == null
-                ? null
-                : () => _emitClear(_Field.categories),
-          ),
-          const SizedBox(width: 8),
+          if (showCategories) ...[
+            _Chip(
+              label: _categoryChipLabel(filter.categories,
+                  ref.watch(categoriesProvider).value ?? const []),
+              selected: filter.categories != null,
+              onTap: () => _pickCategories(context, ref),
+              onClear: filter.categories == null
+                  ? null
+                  : () => _emitClear(_Field.categories),
+            ),
+            const SizedBox(width: 8),
+          ],
           _Chip(
             label: _dateChipLabel(filter.dateRange),
             selected: filter.dateRange != null,
@@ -94,7 +105,7 @@ class TransactionsFilterBar extends ConsumerWidget {
 
   Future<void> _pickAccounts(BuildContext context, WidgetRef ref) async {
     final accounts = (await ref.read(accountsProvider.future))
-        .where((a) => !a.deleted)
+        .where((a) => !a.deleted && (showTypes || !a.isBuiltin))
         .toList()
       ..sort((a, b) => a.path.compareTo(b.path));
     if (!context.mounted) return;
@@ -143,13 +154,38 @@ class TransactionsFilterBar extends ConsumerWidget {
   }
 
   Future<void> _pickDateRange(BuildContext context) async {
-    final now = DateTime.now();
-    final picked = await showDateRangePicker(
+    final today = DateTime.now();
+    final presets = datePresets(today);
+    // Null is dismissed, an empty list means a custom range.
+    final choice = await showModalBottomSheet<List<DateTimeRange>>(
       context: context,
-      initialDateRange: filter.dateRange,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(now.year + 10),
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final MapEntry(:key, :value) in presets.entries)
+              ListTile(
+                title: Text(key),
+                selected: value == filter.dateRange,
+                onTap: () => Navigator.pop(context, [value]),
+              ),
+            ListTile(
+              title: const Text('Custom…'),
+              onTap: () => Navigator.pop(context, <DateTimeRange>[]),
+            ),
+          ],
+        ),
+      ),
     );
+    if (choice == null || !context.mounted) return;
+    final picked = choice.firstOrNull ??
+        await showDateRangePicker(
+          context: context,
+          initialDateRange: filter.dateRange,
+          firstDate: DateTime(2000),
+          lastDate: DateTime(today.year + 10),
+        );
     if (picked == null) return;
     onChanged(filter.copyWith(dateRange: picked));
   }
@@ -162,6 +198,20 @@ class TransactionsFilterBar extends ConsumerWidget {
       clearDateRange: field == _Field.dateRange,
     ));
   }
+}
+
+/// Ranges offered by name, as whole days.
+Map<String, DateTimeRange> datePresets(DateTime today) {
+  DateTimeRange range(DateTime start, DateTime end) =>
+      DateTimeRange(start: start, end: end);
+  final (y, m, d) = (today.year, today.month, today.day);
+  return {
+    'This month': range(DateTime(y, m), DateTime(y, m + 1, 0)),
+    'Last month': range(DateTime(y, m - 1), DateTime(y, m, 0)),
+    'Last 12 months': range(DateTime(y, m - 11), DateTime(y, m, d)),
+    'This year': range(DateTime(y), DateTime(y, 12, 31)),
+    'Last year': range(DateTime(y - 1), DateTime(y - 1, 12, 31)),
+  };
 }
 
 enum _Field { types, accounts, categories, dateRange }
@@ -311,6 +361,9 @@ String _categoryChipLabel(
 
 String _dateChipLabel(DateTimeRange? range) {
   if (range == null) return 'Date';
-  final fmt = DateFormat.MMMd();
+  final year = DateTime.now().year;
+  final fmt = range.start.year == year && range.end.year == year
+      ? DateFormat.MMMd()
+      : DateFormat.yMMMd();
   return '${fmt.format(range.start)} – ${fmt.format(range.end)}';
 }

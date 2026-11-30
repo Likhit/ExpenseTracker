@@ -4,6 +4,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../models/ids.dart';
 import '../models/path_helper.dart';
 import '../models/transaction.dart';
+import '../services/query/ledger_filter.dart';
 
 part 'transactions_filter_provider.g.dart';
 
@@ -56,6 +57,24 @@ class TransactionsFilter {
     return true;
   }
 
+  /// [base] narrowed by these constraints. Types are left to [base].
+  LedgerFilter applyTo(LedgerFilter base) => base.copyWith(
+        accounts: accounts ?? base.accounts,
+        categories: categories ?? base.categories,
+        from: from ?? base.from,
+        to: to ?? base.to,
+      );
+
+  /// First and last instant of [dateRange].
+  DateTime? get from => dateRange == null ? null : _day(dateRange!.start);
+  DateTime? get to {
+    final end = dateRange?.end;
+    return end == null
+        ? null
+        : DateTime(end.year, end.month, end.day + 1)
+            .subtract(const Duration(microseconds: 1));
+  }
+
   static DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
   TransactionsFilter copyWith({
@@ -82,6 +101,15 @@ class TransactionsFilter {
 /// destinations; it resets when the app restarts.
 @Riverpod(keepAlive: true)
 class TransactionsFilterState extends _$TransactionsFilterState {
+  @override
+  TransactionsFilter build() => const TransactionsFilter();
+
+  void set(TransactionsFilter filter) => state = filter;
+}
+
+/// The filter shared by all reports, kept for the session like the one above.
+@Riverpod(keepAlive: true)
+class ReportFilterState extends _$ReportFilterState {
   @override
   TransactionsFilter build() => const TransactionsFilter();
 
