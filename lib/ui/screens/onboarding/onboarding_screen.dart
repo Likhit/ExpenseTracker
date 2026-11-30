@@ -1,5 +1,5 @@
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -255,6 +255,9 @@ class _SyncFolderStep extends ConsumerWidget {
           children: [
             OutlinedButton.icon(
               onPressed: () async {
+                // pickDirectory() returns a content:// URI on Android, which JsonlStore
+                // can't open; migrating needs a storage decision first.
+                // ignore: deprecated_member_use
                 final picked = await FilePicker.getDirectoryPath(
                   dialogTitle: 'Choose a sync folder',
                 );

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Splash shown while the async `ledgerProvider` is opening the JSONL files
 /// and running the startup sync.

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shown when the startup sync surfaced one or more [EntityConflict]s.
 /// Phase 2.1 only ships the gate — the actual side-by-side resolution UI

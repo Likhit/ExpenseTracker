@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Stub used by Phase 2.1 placeholder destinations. The real screens land in
 /// 2.2 onwards; this just renders the screen title so the shell's navigation

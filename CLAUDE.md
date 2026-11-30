@@ -24,7 +24,7 @@ After completing each implementation phase:
 - `flutter test` — unit + widget tests
 - `flutter test integration_test/` — integration tests (needs running emulator or Linux desktop)
 - `flutter analyze` — static analysis
-- `flutter pub run build_runner build --delete-conflicting-outputs` — regenerate freezed/json_serializable code (use `flutter pub run`, not `dart run`, since the dev shell needs Flutter)
+- `flutter pub run build_runner build` — regenerate freezed/json_serializable code (use `flutter pub run`, not `dart run`, since the dev shell needs Flutter)
 
 ## Architecture
 
@@ -74,11 +74,11 @@ lib/
 
   ui/                               # see "UX Specification" below
     screens/
-      home_screen.dart              # (Phase 2.1: placeholder)
-      transactions_screen.dart      # (Phase 2.1: placeholder)
-      accounts_screen.dart          # (Phase 2.1: placeholder)
-      reports_screen.dart           # (Phase 2.1: placeholder)
-      settings_screen.dart          # (Phase 2.1: placeholder)
+      home_screen.dart              # placeholder
+      transactions_screen.dart
+      accounts_screen.dart
+      reports_screen.dart           # placeholder
+      settings_screen.dart
       loading_screen.dart           # splash while ledgerProvider resolves
       conflict_screen.dart          # gate when sync surfaced EntityConflicts
     widgets/
@@ -88,6 +88,7 @@ lib/
 
 ### Key Dependencies
 - `flutter_riverpod` — state management
+- `material_ui` — Material widgets; import `package:material_ui/material_ui.dart`, not the deprecated `package:flutter/material.dart`
 - `freezed` + `json_serializable` — typed immutable models with JSON serialization
 - `uuid` — entity IDs and per-append `lineId`s
 - `decimal` — precise money arithmetic (no floating point)

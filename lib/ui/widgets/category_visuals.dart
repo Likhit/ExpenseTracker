@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Curated palette of icons available for category roots. Stored on the
 /// [Category.icon] field as the map key (a stable string); the UI resolves

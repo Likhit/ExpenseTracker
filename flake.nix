@@ -121,13 +121,16 @@
           '';
         };
 
-        packages.default = pkgs.flutter.mkFlutterApp {
+        packages.default = flutter.buildFlutterApplication {
           pname = "expense-tracker";
           version = "0.1.0";
           src = ./.;
+          autoPubspecLock = ./pubspec.lock;
 
-          # Linux desktop build
-          targetFlutterPlatform = "linux";
+          # freezed/json/riverpod outputs are gitignored, so generate them here.
+          preBuild = ''
+            packageRun build_runner build
+          '';
         };
       }
     );
