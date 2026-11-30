@@ -18,9 +18,8 @@ import 'ledger_view.dart';
 ///   carry a [Checkpoint]);
 /// - a **watermark**: the transactions-journal tip [LineId] at snapshot time.
 ///
-/// A snapshot is safe to restore only when both its config matches the
-/// requested view and its watermark still equals the journal tip (see
-/// `LedgerService.register`).
+/// A snapshot is restored only when its config matches the requested view and
+/// its watermark is still in the journal (see `LedgerService.register`).
 ///
 /// The caller owns the [Database] (file-backed in production, in-memory in
 /// tests), keeping this layer independent of the sembast factory choice.
@@ -42,12 +41,22 @@ class ViewStore {
       });
 
   /// The persisted view named [name] (config + restored tree) together with
-  /// the journal [watermark] it reflects, or null if none was ever written.
-  /// The caller checks the watermark and config against what it's registering
-  /// before trusting the restored tree.
+  /// the journal [watermark] it reflects, or null if there is none this version
+  /// of the app can read. The caller checks the config against what it's
+  /// registering before trusting the restored tree.
   Future<({LedgerView view, LineId watermark})?> load(String name) async {
     final record = await _views.record(name).get(_db);
     if (record == null) return null;
+    try {
+      return _decode(name, record);
+    } catch (_) {
+      // Only a cache: whatever is wrong with it, the journal can replace it.
+      return null;
+    }
+  }
+
+  ({LedgerView view, LineId watermark}) _decode(
+      String name, Map<String, Object?> record) {
     final view = LedgerView(
       name: name,
       filter:

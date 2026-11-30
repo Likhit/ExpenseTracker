@@ -105,18 +105,22 @@ class LedgerService {
   /// awaiting [resolveConflicts].
   LedgerState get state => _state;
 
-  /// Registers a maintained [LedgerView] under [name]. If a [viewStore] holds
-  /// a snapshot whose watermark still matches the journal tip, the view is
-  /// restored from it (no replay); otherwise it is seeded by replaying the
-  /// journal and the fresh snapshot is persisted. Subsequent saves keep it
-  /// fresh via the push-update path. Throws [ArgumentError] on a duplicate
-  /// name. Returns the view, whose tree is read via [LedgerView.result].
+  /// Registers a maintained [LedgerView] under [name]. A snapshot in the
+  /// [ViewStore] taken with the same config is restored and caught up with the
+  /// journal appends after its watermark; otherwise the view is seeded by
+  /// replaying the journal. Either way the result is persisted, and subsequent
+  /// saves keep it fresh. Throws [ArgumentError] on a duplicate name. Returns
+  /// the view, whose tree is read via [LedgerView.result].
   Future<LedgerView> register({
     required String name,
     LedgerFilter filter = const LedgerFilter(),
     List<GroupDimension> groupBy = const [],
     Stats? template,
-  }) async {
+  }) =>
+      _exclusive(() => _register(name, filter, groupBy, template));
+
+  Future<LedgerView> _register(String name, LedgerFilter filter,
+      List<GroupDimension> groupBy, Stats? template) async {
     if (_viewsByName.containsKey(name)) {
       throw ArgumentError('Duplicate view name: "$name"');
     }
@@ -145,6 +149,16 @@ class LedgerService {
     _viewsByName[name] = view;
     return view;
   }
+
+  /// Recomputes every registered view from the journal and replaces its
+  /// persisted snapshot. Views maintain themselves; this is for support.
+  Future<void> rebuildViews() => _exclusive(() async {
+        final transactions = await _transactions.getAll();
+        for (final view in _viewsByName.values) {
+          view.seed(transactions);
+        }
+        await _persistViews();
+      });
 
   /// Whether two views share the same `(filter, groupBy, template)` — the part
   /// of a view's identity beyond its name. Compared by value; `Set` equality
@@ -408,7 +422,7 @@ class LedgerService {
   /// (its watermark) — not a full rebuild. Each append is applied as a
   /// `(prior, new)` pair, where `prior` is that entity's version as of [from],
   /// looked up by scanning back from the watermark. A no-op when [from] is
-  /// already the journal tip.
+  /// already the journal tip; a full rebuild when the journal doesn't have it.
   Future<void> _replayInto(LedgerView view, LineId from) async {
     if (from == await _transactions.currentTip()) return;
 
@@ -432,9 +446,15 @@ class LedgerService {
         if (prior.length == suffixIds.length) break;
       }
     }
-    // `from` not found (e.g. an empty-journal watermark): the whole chain is the
-    // suffix and there are no priors — equivalent to a seed.
-    if (!reachedWatermark) suffixIds = {for (final t in suffixReversed) t.id};
+    if (!reachedWatermark) {
+      if (from != const LineId.first()) {
+        // The journal was replaced, so nothing in the view can be trusted.
+        view.seed(await _transactions.getAll());
+        return;
+      }
+      // The view reflects an empty journal: the whole chain is new to it.
+      suffixIds = {for (final t in suffixReversed) t.id};
+    }
 
     final current = <TransactionId, Transaction>{...prior};
     for (final tx in suffixReversed.reversed) {

@@ -157,7 +157,7 @@ sealed class QueryResult {
       groupBy.isEmpty
           ? LeafResult(
               key: const GroupKey.none(),
-              source: const TransactionSource(),
+              source: TransactionSource(),
               stats: template,
             )
           : NodeResult(
@@ -214,8 +214,8 @@ sealed class QueryResult {
     final self = this;
     if (depth == groupBy.length) {
       self as LeafResult;
-      if (stamp != null) self.source = _stampInto(self.source, stamp);
-      if (unstamp != null) self.source = _unstampFrom(self.source, unstamp);
+      if (stamp != null) self.source.put(stamp);
+      if (unstamp != null) self.source.forget(unstamp);
       return;
     }
     self as NodeResult;
@@ -225,7 +225,7 @@ sealed class QueryResult {
       if (template == null) return; // removing a path that isn't there
       child = depth + 1 == groupBy.length
           ? LeafResult(
-              key: childKey, source: const TransactionSource(), stats: template)
+              key: childKey, source: TransactionSource(), stats: template)
           : NodeResult(key: childKey, children: [], stats: template);
       self.children.add(child);
     }
@@ -274,7 +274,7 @@ sealed class QueryResult {
     if (json['leaf'] == true) {
       return LeafResult(
         key: key,
-        source: const TransactionSource(checkpoint: Checkpoint()),
+        source: TransactionSource(checkpoint: const Checkpoint()),
         stats: stats,
       );
     }
@@ -290,9 +290,8 @@ sealed class QueryResult {
 }
 
 class LeafResult extends QueryResult {
-  /// The rows behind this bucket. Swapped wholesale as a save adds or removes
-  /// a row.
-  TransactionSource source;
+  /// The rows behind this bucket. Mutated in place as saves add or remove rows.
+  final TransactionSource source;
 
   LeafResult({required GroupKey key, required this.source, required Stats stats})
       : super(key, stats);
@@ -346,10 +345,20 @@ extension QueryResultOps on QueryResult {
 /// later phase). The `transactions` getter returns only [materialized], so a
 /// checkpointed leaf reports the rows it has, not the ones still on disk.
 class TransactionSource {
-  final List<Transaction> materialized;
+  final Map<TransactionId, Transaction> _rows = {};
   final Checkpoint? checkpoint;
 
-  const TransactionSource({this.materialized = const [], this.checkpoint});
+  TransactionSource({this.checkpoint});
+
+  Iterable<Transaction> get materialized => _rows.values;
+
+  /// Records [row], replacing any earlier version of it.
+  void put(Transaction row) {
+    _rows.remove(row.id); // so that it moves to the end
+    _rows[row.id] = row;
+  }
+
+  void forget(TransactionId id) => _rows.remove(id);
 }
 
 /// Marker on a restored [LeafResult] meaning "this bucket's stats are complete,
@@ -359,25 +368,6 @@ class TransactionSource {
 class Checkpoint {
   const Checkpoint();
 }
-
-TransactionSource _stampInto(TransactionSource source, Transaction row) =>
-    TransactionSource(
-      checkpoint: source.checkpoint,
-      materialized: [
-        for (final t in source.materialized)
-          if (t.id != row.id) t,
-        row,
-      ],
-    );
-
-TransactionSource _unstampFrom(TransactionSource source, TransactionId id) =>
-    TransactionSource(
-      checkpoint: source.checkpoint,
-      materialized: [
-        for (final t in source.materialized)
-          if (t.id != id) t,
-      ],
-    );
 
 Iterable<Transaction> _dedupTransactions(Iterable<Transaction> txs) sync* {
   final seen = <TransactionId>{};

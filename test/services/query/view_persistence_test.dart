@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sembast/sembast.dart' show Database;
+import 'package:sembast/sembast.dart' hide Transaction;
 import 'package:sembast/sembast_memory.dart' show newDatabaseFactoryMemory;
 import 'package:expense_tracker/models/account.dart';
 import 'package:expense_tracker/models/ids.dart';
@@ -165,6 +165,57 @@ void main() {
           {const TransactionId('tx-2')});
       expect((view.result as LeafResult).source.checkpoint, isNotNull);
     });
+  });
+
+  group('untrustworthy snapshots', () {
+    test('a replaced journal is read from scratch', () async {
+      final store = ViewStore(db);
+      final a = await ledger(store: store);
+      await a.register(name: 'totals');
+      await a.save(expense(id: 'tx-1', amount: '50'));
+
+      await File('${tempDir.path}/transactions.jsonl').delete();
+      final other = await ledger();
+      await other.save(expense(id: 'tx-2', amount: '20'));
+
+      final b = await ledger(store: store);
+      final view = await b.register(name: 'totals');
+      expect(view.result.stats.count, 2);
+      expect(view.result.transactions.single.id, const TransactionId('tx-2'));
+    });
+
+    test('an emptied journal empties the view', () async {
+      final store = ViewStore(db);
+      final a = await ledger(store: store);
+      await a.register(name: 'totals');
+      await a.save(expense(id: 'tx-1', amount: '50'));
+      await File('${tempDir.path}/transactions.jsonl').delete();
+
+      final b = await ledger(store: store);
+      expect((await b.register(name: 'totals')).result.stats.count, 0);
+    });
+
+    test('one that cannot be read is ignored', () async {
+      await stringMapStoreFactory
+          .store('views')
+          .record('totals')
+          .put(db, {'filter': 'nonsense'});
+      final a = await ledger(store: ViewStore(db));
+      await a.save(expense(id: 'tx-1', amount: '50'));
+      expect((await a.register(name: 'totals')).result.stats.count, 2);
+    });
+  });
+
+  test('rebuildViews recomputes views and their snapshots', () async {
+    final store = ViewStore(db);
+    final a = await ledger(store: store);
+    final view = await a.register(name: 'totals');
+    await a.save(expense(id: 'tx-1', amount: '50'));
+    view.seed(const []); // damage it
+
+    await a.rebuildViews();
+    expect(view.result.stats.count, 2);
+    expect((await store.load('totals'))!.view.result.stats.count, 2);
   });
 
   group('mixed state', () {
