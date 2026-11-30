@@ -9,6 +9,7 @@ import 'package:expense_tracker/ui/screens/account_details_screen.dart';
 import 'package:expense_tracker/ui/screens/accounts_screen.dart';
 import 'package:expense_tracker/ui/screens/transaction_details_screen.dart';
 import 'package:expense_tracker/ui/widgets/account_edit_dialog.dart';
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -163,5 +164,58 @@ void main() {
     await tester.tap(find.text('Checking'));
     await drain(tester);
     expect(find.byType(AccountDetailsScreen), findsOneWidget);
+  });
+
+  group('balance history', () {
+    Future<LineChart> openHistory(WidgetTester tester, AccountId id) async {
+      await open(tester, id);
+      await tester.tap(find.text('Balance history'));
+      await drain(tester);
+      return tester.widget(find.byType(LineChart));
+    }
+
+    testWidgets('plots the running balance and follows changes',
+        (tester) async {
+      final ledger = await open(tester, _checking);
+      await tester.tap(find.text('Balance history'));
+      await drain(tester);
+      List<double> values() => [
+            for (final s in tester
+                .widget<LineChart>(find.byType(LineChart))
+                .data
+                .lineBarsData
+                .single
+                .spots)
+              s.y,
+          ];
+      // Both transactions fall on one day; the line is held up to today.
+      expect(values().toSet(), {900.0});
+      expect(find.text('USD'), findsOneWidget);
+
+      await tester.runAsync(() => ledger.save(_tx('Old', TransactionType.income, [
+            _leg(Account.incomeId.value, '-50'),
+            _leg('checking', '50'),
+          ]).copyWith(date: DateTime(2026, 5, 1))));
+      await drain(tester);
+      expect(values().take(2), [50.0, 950.0]);
+    });
+
+    testWidgets('income counts up', (tester) async {
+      final chart = await openHistory(tester, Account.incomeId);
+      expect(chart.data.lineBarsData.single.spots.last.y, 1000);
+    });
+
+    testWidgets('an unused account has no chart', (tester) async {
+      await pumpWithLedger(tester, const AccountDetailsScreen(id: _checking),
+          seed: (l) => l.save(Account(
+              id: _checking,
+              path: 'Checking',
+              type: AccountType.asset,
+              createdAt: _now)));
+      await tester.tap(find.text('Balance history'));
+      await drain(tester);
+      expect(find.byType(LineChart), findsNothing);
+      expect(find.text('No transactions in this account.'), findsOneWidget);
+    });
   });
 }

@@ -7,9 +7,14 @@ import '../../models/ids.dart';
 import '../../models/transaction.dart';
 import '../../providers/balances_provider.dart';
 import '../../providers/ledger_provider.dart';
+import '../../services/query/ledger_filter.dart';
+import '../../services/query/ledger_group.dart';
+import '../../services/query/ledger_query.dart';
+import '../../services/reports/running_totals.dart';
 import '../account_actions.dart';
 import '../format/account_display.dart';
 import '../format/money.dart';
+import '../widgets/charts/time_line_chart.dart';
 import '../widgets/transactions_list.dart';
 
 /// One account: what it holds and the transactions that touched it. Kept
@@ -108,8 +113,8 @@ class _Header extends ConsumerWidget {
           for (final MapEntry(:key, :value) in balances.entries)
             Text(
               currencies[key] == null
-                  ? formatMoneyByCode(_shown(value), key)
-                  : formatMoney(_shown(value), currencies[key]),
+                  ? formatMoneyByCode(_shown(account, value), key)
+                  : formatMoney(_shown(account, value), currencies[key]),
               style: theme.textTheme.headlineSmall,
             ),
           if (account.deleted)
@@ -129,39 +134,63 @@ class _Header extends ConsumerWidget {
       ),
     );
   }
-
-  /// Income is booked as a credit, so its total is negative in the ledger.
-  Decimal _shown(Decimal amount) =>
-      account.type == AccountType.income ? -amount : amount;
 }
 
-class _Body extends ConsumerWidget {
+class _Body extends ConsumerStatefulWidget {
   final Account account;
 
   const _Body({required this.account});
 
-  bool _touches(Transaction tx) =>
-      !tx.deleted && tx.legs.any((l) => l.accountId == account.id);
+  @override
+  ConsumerState<_Body> createState() => _BodyState();
+}
+
+class _BodyState extends ConsumerState<_Body>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs = TabController(length: 2, vsync: this)
+    ..addListener(() => setState(() {}));
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  Account get _account => widget.account;
+
+  bool _touches(Transaction tx) =>
+      !tx.deleted && tx.legs.any((l) => l.accountId == _account.id);
+
+  @override
+  Widget build(BuildContext context) {
+    // The header and tabs scroll away with the content: with many currencies
+    // they can be taller than a phone.
+    final header = [
+      _Header(account: _account),
+      TabBar(
+        controller: _tabs,
+        tabs: const [Tab(text: 'Transactions'), Tab(text: 'Balance history')],
+      ),
+    ];
+    return _tabs.index == 0 ? _transactions(header) : _history(header);
+  }
+
+  Widget _message(List<Widget> header, Widget child) => ListView(children: [
+        ...header,
+        Padding(padding: const EdgeInsets.all(32), child: Center(child: child)),
+      ]);
+
+  Widget _transactions(List<Widget> header) {
     final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
     final currencies = ref.watch(currenciesByCodeProvider);
-    final header = [_Header(account: account), const Divider(height: 1)];
-
-    Widget message(Widget child) => ListView(children: [
-          ...header,
-          Padding(
-              padding: const EdgeInsets.all(32), child: Center(child: child)),
-        ]);
-
     return ref.watch(transactionsProvider).when(
-          loading: () => message(const CircularProgressIndicator()),
-          error: (e, _) => message(Text('Failed to load: $e')),
+          loading: () => _message(header, const CircularProgressIndicator()),
+          error: (e, _) => _message(header, Text('Failed to load: $e')),
           data: (all) {
             final txs = all.where(_touches).toList()..sort(newestFirst);
             if (txs.isEmpty) {
-              return message(const Text('No transactions in this account.'));
+              return _message(
+                  header, const Text('No transactions in this account.'));
             }
             return TransactionsList(
               header: header,
@@ -170,9 +199,60 @@ class _Body extends ConsumerWidget {
               currenciesByCode: currencies,
               // A built-in account only mirrors the user's own account, which
               // is the side worth showing.
-              perspective: account.isBuiltin ? null : account.id,
+              perspective: _account.isBuiltin ? null : _account.id,
+            );
+          },
+        );
+  }
+
+  Widget _history(List<Widget> header) {
+    final theme = Theme.of(context);
+    final currencies = ref.watch(currenciesByCodeProvider);
+    final query = LedgerQuery(
+      filter: LedgerFilter(accounts: {_account.id}),
+      groupBy: const [GroupDimension.byTime(TimeBucket.day)],
+    );
+    return ref.watch(ledgerQueryProvider(query)).when(
+          loading: () => _message(header, const CircularProgressIndicator()),
+          error: (e, _) => _message(header, Text('Failed to load: $e')),
+          data: (result) {
+            final series = runningTotals(result);
+            if (series.isEmpty) {
+              return _message(
+                  header, const Text('No transactions in this account.'));
+            }
+            return ListView(
+              padding: const EdgeInsets.only(bottom: 24),
+              children: [
+                ...header,
+                for (final MapEntry(key: code, value: points)
+                    in series.entries) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                    child:
+                        Text(code.value, style: theme.textTheme.titleSmall),
+                  ),
+                  Container(
+                    height: 240,
+                    padding: const EdgeInsets.only(left: 8, right: 24),
+                    child: TimeLineChart(
+                      points: [
+                        for (final p in points)
+                          SeriesPoint(p.date, _shown(_account, p.value)),
+                      ],
+                      format: (v) => currencies[code] == null
+                          ? formatMoneyByCode(v, code)
+                          : formatMoney(v, currencies[code]),
+                    ),
+                  ),
+                ],
+              ],
             );
           },
         );
   }
 }
+
+/// Income is booked as a credit, so its total is negative in the ledger.
+Decimal _shown(Account account, Decimal amount) =>
+    account.type == AccountType.income ? -amount : amount;

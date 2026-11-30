@@ -59,9 +59,11 @@ lib/
   services/                         # business logic
     ledger_service.dart             # the single entry point
     ledger_state.dart               # LedgerState (Ready/Conflicted) + ConflictChoice
+    reports/                        # pure functions from query results to report data
     query/
       ledger_filter.dart            # filter spec
       ledger_group.dart             # group dimensions + sealed GroupKey
+      ledger_query.dart             # (filter, groupBy) as one value, for providers
       ledger_stats.dart             # Stats container + sealed QueryResult + TransactionSource
       stat.dart                     # Stat<V> functor + built-ins
       ledger_view.dart              # LedgerView: a named query kept fresh on save
@@ -88,6 +90,7 @@ lib/
       ledger_error_screen.dart      # ledger failed to open: retry / other folder / local only
       conflict_screen.dart          # side-by-side resolution of EntityConflicts
     widgets/
+      charts/                       # fl_chart wrappers
       transactions_list.dart        # grouped list, for all or one account
       app_shell.dart                # adaptive nav (NavigationBar < 600px, NavigationRail >=)
       conflict_gate.dart            # swaps the app for ConflictScreen while conflicted

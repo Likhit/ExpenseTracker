@@ -8,6 +8,8 @@ import '../models/currency.dart';
 import '../models/transaction.dart';
 import '../services/ledger_service.dart';
 import '../services/ledger_state.dart';
+import '../services/query/ledger_query.dart';
+import '../services/query/ledger_stats.dart';
 import '../services/seed_currencies.dart';
 import 'no_retry.dart';
 import 'settings_provider.dart';
@@ -64,23 +66,28 @@ Stream<LedgerState> ledgerState(Ref ref) async* {
 /// engine's [LedgerService.changes] fires (a write completed).
 @riverpod
 Stream<List<Account>> accounts(Ref ref) =>
-    _liveRead(ref, (s) => s.accounts.getAll());
+    liveRead(ref, (s) => s.accounts.getAll());
 
 @riverpod
 Stream<List<Category>> categories(Ref ref) =>
-    _liveRead(ref, (s) => s.categories.getAll());
+    liveRead(ref, (s) => s.categories.getAll());
 
 @riverpod
 Stream<List<Currency>> currencies(Ref ref) =>
-    _liveRead(ref, (s) => s.currencies.getAll());
+    liveRead(ref, (s) => s.currencies.getAll());
 
 @riverpod
 Stream<List<Transaction>> transactions(Ref ref) =>
-    _liveRead(ref, (s) => s.transactions.getAll());
+    liveRead(ref, (s) => s.transactions.getAll());
+
+/// The result of [query], recomputed on every change.
+@riverpod
+Stream<QueryResult> ledgerQuery(Ref ref, LedgerQuery query) =>
+    liveRead(ref, (s) => s.query(query.filter, groupBy: query.groupBy));
 
 /// Shared "yield once, then yield again on every change" helper for the
-/// read-side providers. Keeps each provider above to one line.
-Stream<T> _liveRead<T>(
+/// read-side providers. Keeps each provider to one line.
+Stream<T> liveRead<T>(
   Ref ref,
   Future<T> Function(LedgerService) read,
 ) async* {
