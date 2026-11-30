@@ -6,6 +6,7 @@ import 'package:expense_tracker/providers/settings_provider.dart';
 import 'package:expense_tracker/services/app_settings.dart';
 import 'package:expense_tracker/services/ledger_service.dart';
 import 'package:expense_tracker/services/settings_store.dart';
+import 'package:expense_tracker/services/standard_views.dart';
 import 'package:expense_tracker/services/sync_folder_check.dart';
 import 'package:expense_tracker/ui/screens/ledger_error_screen.dart';
 import 'package:expense_tracker/ui/screens/loading_screen.dart';
@@ -66,6 +67,7 @@ void main() {
             currenciesPath: '${root.path}/currencies.jsonl',
             transactionsPath: '${root.path}/transactions.jsonl',
           );
+          await registerStandardViews(service);
           ref.onDispose(service.dispose);
           return service;
         }),

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' hide Category;
 import 'package:path_provider/path_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -10,9 +11,12 @@ import '../services/ledger_service.dart';
 import '../services/ledger_state.dart';
 import '../services/query/ledger_query.dart';
 import '../services/query/ledger_stats.dart';
+import '../services/query/view_store.dart';
 import '../services/seed_currencies.dart';
+import '../services/standard_views.dart';
 import 'no_retry.dart';
 import 'settings_provider.dart';
+import 'view_store_provider.dart';
 
 part 'ledger_provider.g.dart';
 
@@ -43,12 +47,25 @@ Future<LedgerService> ledger(Ref ref) async {
     categoriesPath: '$appDir/categories.jsonl',
     currenciesPath: '$appDir/currencies.jsonl',
     transactionsPath: '$appDir/transactions.jsonl',
+    viewStore: await _viewStore(ref, appDir),
   );
+  await registerStandardViews(service);
   // Seed common fiats + crypto on a truly empty ledger — see
   // `seedDefaultCurrenciesIfEmpty` for the no-op-on-existing-state contract.
   await seedDefaultCurrenciesIfEmpty(service);
   ref.onDispose(service.dispose);
   return service;
+}
+
+/// Null when the cache can't be opened: views then live in memory only.
+Future<ViewStore?> _viewStore(Ref ref, String folder) async {
+  try {
+    return ViewStore(await ref.watch(viewDatabaseProvider.future),
+        ledger: folder);
+  } catch (e) {
+    debugPrint('Views will not be saved: $e');
+    return null;
+  }
 }
 
 /// Latest [LedgerState], refreshed on every change the engine emits — so the
@@ -95,5 +112,20 @@ Stream<T> liveRead<T>(
   yield await read(service);
   await for (final _ in service.changes) {
     yield await read(service);
+  }
+}
+
+/// Yields [read] of a standard view now and whenever the view changes. The tree
+/// is mutated in place, so [read] must copy out what it needs.
+Stream<T> liveView<T>(
+  Ref ref,
+  StandardView view,
+  T Function(QueryResult) read,
+) async* {
+  final service = await ref.watch(ledgerProvider.future);
+  final live = service.viewResult(view.name);
+  yield read(live.result);
+  await for (final _ in live.changes) {
+    yield read(live.result);
   }
 }

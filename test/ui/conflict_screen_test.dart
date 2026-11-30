@@ -16,6 +16,7 @@ import 'package:expense_tracker/services/app_settings.dart';
 import 'package:expense_tracker/services/ledger_service.dart';
 import 'package:expense_tracker/services/ledger_state.dart';
 import 'package:expense_tracker/services/settings_store.dart';
+import 'package:expense_tracker/services/standard_views.dart';
 import 'package:expense_tracker/ui/format/conflict_fields.dart';
 import 'package:expense_tracker/ui/screens/conflict_screen.dart';
 import 'package:expense_tracker/ui/widgets/app_shell.dart';
@@ -43,12 +44,16 @@ Transaction _tx(String id, String description, {String amount = '10'}) =>
       createdAt: DateTime(2026, 6, 1),
     );
 
-Future<LedgerService> _open(String path) => LedgerService.create(
+Future<LedgerService> _open(String path) async {
+  final ledger = await LedgerService.create(
       accountsPath: '$path/accounts.jsonl',
       categoriesPath: '$path/categories.jsonl',
       currenciesPath: '$path/currencies.jsonl',
       transactionsPath: '$path/transactions.jsonl',
-    );
+  );
+  await registerStandardViews(ledger);
+  return ledger;
+}
 
 /// Runs the whole app over a ledger where `t1` and `t2` were edited on two
 /// devices. The conflict copy is only put in place by [dropCopy].

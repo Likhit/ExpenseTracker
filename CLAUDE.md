@@ -59,6 +59,7 @@ lib/
   services/                         # business logic
     ledger_service.dart             # the single entry point
     ledger_state.dart               # LedgerState (Ready/Conflicted) + ConflictChoice
+    standard_views.dart             # the views the app keeps fresh (StandardView)
     reports/                        # pure functions from query results to report data
     query/
       ledger_filter.dart            # filter spec
@@ -73,6 +74,8 @@ lib/
 
   providers/                        # Riverpod providers (@riverpod codegen)
     ledger_provider.dart            # ledger + ledgerState + accounts/categories/currencies/transactions
+    balances_provider.dart          # view-backed balances, currenciesByCode
+    view_store_provider.dart        # views.db, shared by all ledger folders
     transactions_filter_provider.dart # list filter, kept for the session
 
   ui/                               # see "UX Specification" below
@@ -429,7 +432,7 @@ When wiring providers in Phase 2, expose `LedgerService` through a single Riverp
 
 **Reactivity:** `QueryResult` is mutated in place, so `==` won't catch view updates. The engine emits two pure-Dart `Stream<void>`s: `LedgerService.changes` fires after every successful `save` / `delete` / `sync` / `resolveConflicts` (broad signal for the read-side providers above), and `LedgerView.changes` fires after each `applySave` / `seed` / `restore` (targeted signal for a single view's tree). Providers `yield` the current snapshot, then re-`yield` on each event. Both streams are broadcast; closing the service or view closes them.
 
-Pre-computed views (`LedgerView`, Phase 1.8) are the right abstraction for any report or dashboard card that re-renders frequently. Register one with `ledger.register(name:, filter:, groupBy:, template:)` and read its current tree via `ledger.viewResult(name).result` (which throws if no such view is registered). A `LedgerView` *is* a named `(filter, groupBy, stats template)` plus the `QueryResult` it keeps fresh: it forwards each save to `QueryResult.remove`/`add` (the same fold `query` uses), so there's no rebuild or roll-up. Each card maps to one named view; the provider listens for view updates and rebuilds on change.
+Pre-computed views (`LedgerView`, Phase 1.8) are the right abstraction for any report or dashboard card that re-renders frequently. Register one with `ledger.register(name:, filter:, groupBy:, template:)` and read its current tree via `ledger.viewResult(name).result` (which throws if no such view is registered). A `LedgerView` *is* a named `(filter, groupBy, stats template)` plus the `QueryResult` it keeps fresh: it forwards each save to `QueryResult.remove`/`add` (the same fold `query` uses), so there's no rebuild or roll-up. Each card maps to one named view; the provider listens for view updates and rebuilds on change. The app's views are the `StandardView`s, registered when the ledger opens and read with `liveView`; reports with user-chosen filters use `ledgerQueryProvider` instead.
 
 **Persistence (`ViewStore`, PR C):** pass a `ViewStore` (wrapping a sembast `Database`) to `LedgerService.create` and views survive restarts. Per view it stores the **config** (`filter`, `groupBy`, `template`), the serialized stats tree (rows are *not* persisted), and a **watermark** — the transactions-journal tip `lineId` at snapshot time. Writes are **write-through**: every transaction save re-persists the maintained views at the new tip. On `register`, a snapshot is **restored** (leaves carry a `Checkpoint`) when its config equals the requested view's config (a view's identity is its name **and** its config — the two can drift across app versions), then caught up by replaying the appends after its watermark. Otherwise — different config, unreadable snapshot, or a watermark the journal doesn't have (the file was replaced) — the view is seeded by replaying the journal. `ledger.rebuildViews()` forces that for every view. Config comparison is by value: `LedgerFilter`/`GroupDimension` are freezed (so `==` is order-independent for the include/exclude sets) and serialize via freezed json. The `Database` is owned by the caller (file-backed in production via `databaseFactoryIo`, in-memory in tests via `newDatabaseFactoryMemory`), keeping the engine independent of the sembast factory choice.
 

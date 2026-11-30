@@ -197,7 +197,7 @@ void main() {
 
     test('one that cannot be read is ignored', () async {
       await stringMapStoreFactory
-          .store('views')
+          .store('views:')
           .record('totals')
           .put(db, {'filter': 'nonsense'});
       final a = await ledger(store: ViewStore(db));

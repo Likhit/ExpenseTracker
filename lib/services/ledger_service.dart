@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:collection/collection.dart';
-import 'package:decimal/decimal.dart';
 
 import '../data/repositories/account_repository.dart';
 import '../data/repositories/category_repository.dart';
@@ -23,6 +22,7 @@ import 'ledger_state.dart';
 import 'query/ledger_stats.dart';
 import 'query/ledger_view.dart';
 import 'query/view_store.dart';
+import 'reports/balances.dart';
 
 /// Single entry point for the double-entry engine.
 ///
@@ -488,22 +488,8 @@ class LedgerService {
 
   /// Convenience: balances per account per currency. Soft-deleted
   /// transactions are excluded by default (same default as [query]).
-  Future<Map<AccountId, Map<CurrencyCode, Decimal>>> computeBalances() async {
-    final result = await query(
-      const LedgerFilter(),
-      groupBy: const [GroupDimension.byAccount(), GroupDimension.byCurrency()],
-    );
-    final balances = <AccountId, Map<CurrencyCode, Decimal>>{};
-    for (final accountNode in result.children) {
-      final accountKey = accountNode.key as AccountKey;
-      final perCurrency = <CurrencyCode, Decimal>{};
-      for (final currencyLeaf in accountNode.children) {
-        final currencyKey = currencyLeaf.key as CurrencyKey;
-        final sum = currencyLeaf.stats.sumByCurrency[currencyKey.code];
-        if (sum != null) perCurrency[currencyKey.code] = sum;
-      }
-      balances[accountKey.id] = perCurrency;
-    }
-    return balances;
-  }
+  Future<Balances> computeBalances() async => balancesFrom(await query(
+        const LedgerFilter(),
+        groupBy: const [GroupDimension.byAccount(), GroupDimension.byCurrency()],
+      ));
 }

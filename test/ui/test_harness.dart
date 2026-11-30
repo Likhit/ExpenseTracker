@@ -10,6 +10,7 @@ import 'package:expense_tracker/providers/settings_provider.dart';
 import 'package:expense_tracker/services/app_settings.dart';
 import 'package:expense_tracker/services/ledger_service.dart';
 import 'package:expense_tracker/services/settings_store.dart';
+import 'package:expense_tracker/services/standard_views.dart';
 
 /// A fresh in-memory [SettingsStore], optionally pre-seeded with [seed]. Must
 /// be called inside a [WidgetTester.runAsync] block (it opens a sembast DB).
@@ -55,6 +56,7 @@ Future<LedgerService> pumpWithLedger(
       currenciesPath: '${dir.path}/currencies.jsonl',
       transactionsPath: '${dir.path}/transactions.jsonl',
     );
+    await registerStandardViews(ledger);
     if (seed != null) await seed(ledger);
     settings = settingsStore ?? await memorySettingsStore();
   });

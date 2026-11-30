@@ -25,9 +25,11 @@ import 'ledger_view.dart';
 /// tests), keeping this layer independent of the sembast factory choice.
 class ViewStore {
   final Database _db;
-  final _views = stringMapStoreFactory.store('views');
+  final StoreRef<String, Map<String, Object?>> _views;
 
-  ViewStore(this._db);
+  /// [ledger] keeps the views of different ledgers in one database apart.
+  ViewStore(this._db, {String ledger = ''})
+      : _views = stringMapStoreFactory.store('views:$ledger');
 
   /// Writes [view]'s config, current tree, and [watermark], replacing any
   /// previous snapshot for its name.
