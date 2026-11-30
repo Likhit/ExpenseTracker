@@ -31,18 +31,21 @@ sealed class GroupDimension with _$GroupDimension {
 
   const factory GroupDimension.byTime(TimeBucket bucket) = ByTime;
 
+  const factory GroupDimension.byTransactionType() = ByTransactionType;
+
   factory GroupDimension.fromJson(Map<String, dynamic> json) =>
       _$GroupDimensionFromJson(json);
 
   /// Resolves the group key for [leg] under this dimension. [tx] is
-  /// passed for transaction-level fields (currently only [ByTime] uses
-  /// it via `tx.date`).
+  /// passed for transaction-level fields: [ByTime] uses its date,
+  /// [ByTransactionType] its type.
   GroupKey keyFor(Leg leg, Transaction tx) {
     return switch (this) {
       ByAccount() => GroupKey.account(leg.accountId),
       ByCategory(:final depth) => _categoryKey(leg.categoryPath, depth),
       ByCurrency() => GroupKey.currency(leg.currencyCode),
       ByTime(:final bucket) => GroupKey.time(_bucketStart(tx.date, bucket)),
+      ByTransactionType() => GroupKey.transactionType(tx.type),
     };
   }
 
@@ -80,6 +83,8 @@ sealed class GroupKey with _$GroupKey {
   const factory GroupKey.currency(@CurrencyCodeConverter() CurrencyCode code) =
       CurrencyKey;
   const factory GroupKey.time(DateTime bucketStart) = TimeKey;
+  const factory GroupKey.transactionType(TransactionType type) =
+      TransactionTypeKey;
   const factory GroupKey.none() = NoneKey;
 
   factory GroupKey.fromJson(Map<String, dynamic> json) =>

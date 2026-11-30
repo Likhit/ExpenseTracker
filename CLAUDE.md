@@ -157,7 +157,7 @@ The chain is **per-file, not per-entity**: each save's `prev` points to whatever
 See `services/query/` for the filter/group/stats engine.
 
 - **`LedgerFilter`** — optional include/exclude constraints on accounts, currencies, categories, plus tx-level date range, types, and includeDeleted. Category match is segment-aware: `Food` matches `Food::Groceries` but not `Foodie`.
-- **`GroupDimension`** — sealed: `byAccount`, `byCategory({depth})`, `byCurrency`, `byTime(TimeBucket)`. Compose by passing a list to `query`.
+- **`GroupDimension`** — sealed: `byAccount`, `byCategory({depth})`, `byCurrency`, `byTime(TimeBucket)`, `byTransactionType`. Compose by passing a list to `query`.
 - **`GroupKey`** — one variant per dimension, plus `none()` for legs missing the dimension (e.g., a Chase leg with no categoryPath under `byCategory`) and for the root of every result tree.
 - **`Stat<V>`** — incrementally maintainable functor: `value`, `apply(leg, tx)`, `combine(other)`, plus `kind` + `toJson()` for persistence (`statFromJson(kind, json)` reconstructs). **Apply respects `tx.deleted` as its sign** — a deleted leg contributes the *negative* of an active one. That single convention covers both one-shot aggregation and the "revert by re-applying with deleted flipped" incremental path. Built-ins: `CountStat`, `SumByCurrencyStat`.
 - **`Stats`** — typed container of `Stat`s (`Map<Type, Stat>`). `Stats.of([...])` for a custom template; `Stats.defaults()` for count + sumByCurrency. Convenience getters `stats.count` and `stats.sumByCurrency`.
@@ -389,7 +389,7 @@ Same shape as Expense, but step 3 is the *destination* account (where the money 
 A single hub with cards/tiles for each report. Tapping a card opens the drilldown.
 
 - **Spending by category** — pie or bar chart of expenses grouped by category at depth 1; tap a slice to drill in to depth 2, then to the underlying transactions. Powered by `ledger.query(filter, groupBy: [byCategory(depth: …)])`.
-- **Income vs expense over time** — stacked bar chart per month/week, configurable. Powered by `ledger.query(filter, groupBy: [byTime(month), byTransactionType])` (`byTransactionType` is planned; until then a small `LedgerView` per tx-type with a time grouping does the same job).
+- **Income vs expense over time** — stacked bar chart per month/week, configurable. Powered by `ledger.query(filter, groupBy: [byTime(month), byTransactionType])`.
 - **Net worth trend** — line chart: asset-account balances summed (in default currency) over time. Time-bucketed.
 - **Budget vs actual** — per-category budget set in Settings; progress bar per category for the current period.
 - **Account balances** — grouped view of every asset/liability account's current balance with multi-currency support.

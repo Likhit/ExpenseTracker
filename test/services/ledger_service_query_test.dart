@@ -343,6 +343,28 @@ void main() {
   });
 
   group('query — grouping', () {
+    test('by transaction type', () async {
+      final result = await ledger.query(
+        const LedgerFilter(
+            excludeAccounts: {Account.expenseId, Account.incomeId}),
+        groupBy: const [GroupDimension.byTransactionType()],
+      );
+      expect({
+        for (final child in result.children)
+          (child.key as TransactionTypeKey).type: child.stats.sumByCurrency,
+      }, {
+        TransactionType.expense: {
+          const CurrencyCode('USD'): d('-50'),
+          const CurrencyCode('EUR'): d('-5'),
+        },
+        TransactionType.income: {const CurrencyCode('USD'): d('1000')},
+        TransactionType.transfer: {
+          const CurrencyCode('USD'): d('-2000'),
+          const CurrencyCode('AAPL'): d('10'),
+        },
+      });
+    });
+
     test('group by account', () async {
       final result = await ledger.query(
         const LedgerFilter(),
