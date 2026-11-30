@@ -38,6 +38,12 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: const Text('Re-scan the folder and merge conflict copies'),
             onTap: () => _forceResync(context, ref),
           ),
+          ListTile(
+            leading: const Icon(Icons.build_outlined),
+            title: const Text('Rebuild pre-computed views'),
+            subtitle: const Text('Recompute balances and totals from scratch'),
+            onTap: () => _rebuildViews(context, ref),
+          ),
           const Divider(),
           const _SectionHeader('Preferences'),
           ListTile(
@@ -117,6 +123,13 @@ class SettingsScreen extends ConsumerWidget {
     if (ledger.state is LedgerReady) {
       messenger.showSnackBar(const SnackBar(content: Text('Sync complete')));
     }
+  }
+
+  Future<void> _rebuildViews(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ledger = await ref.read(ledgerProvider.future);
+    await ledger.rebuildViews();
+    messenger.showSnackBar(const SnackBar(content: Text('Views rebuilt')));
   }
 
   Future<void> _editDefaultCurrency(

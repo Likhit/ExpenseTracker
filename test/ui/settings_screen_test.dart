@@ -1,10 +1,14 @@
+import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:expense_tracker/models/currency.dart';
 import 'package:expense_tracker/models/ids.dart';
+import 'package:expense_tracker/models/leg.dart';
+import 'package:expense_tracker/models/transaction.dart';
 import 'package:expense_tracker/services/app_settings.dart';
 import 'package:expense_tracker/services/ledger_service.dart';
 import 'package:expense_tracker/services/settings_store.dart';
+import 'package:expense_tracker/services/standard_views.dart';
 import 'package:expense_tracker/ui/screens/settings_screen.dart';
 
 import 'test_harness.dart';
@@ -77,6 +81,30 @@ void main() {
       await pumpWithLedger(tester, const SettingsScreen(),
           settingsStore: store);
       expect(find.text('Local only (this device)'), findsOneWidget);
+    });
+
+    testWidgets('rebuilding views repairs them', (tester) async {
+      final ledger = await pumpWithLedger(tester, const SettingsScreen(),
+          seed: (l) => l.save(Transaction(
+                id: const TransactionId('t'),
+                date: now,
+                description: '',
+                type: TransactionType.transfer,
+                legs: [
+                  for (final (account, amount) in [('a', -5), ('b', 5)])
+                    Leg(
+                        accountId: AccountId(account),
+                        amount: Decimal.fromInt(amount),
+                        currencyCode: const CurrencyCode('USD')),
+                ],
+                createdAt: now,
+              )));
+      final view = ledger.viewResult(StandardView.balances.name)..seed(const []);
+
+      await tester.tap(find.text('Rebuild pre-computed views'));
+      await drain(tester);
+      expect(find.text('Views rebuilt'), findsOneWidget);
+      expect(view.result.stats.count, 2);
     });
   });
 }
