@@ -1,12 +1,11 @@
-import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/account.dart';
 import '../../models/currency.dart';
 import '../../models/ids.dart';
-import '../../models/leg.dart';
 import '../../models/transaction.dart';
 import '../format/money.dart';
+import '../format/transaction_display.dart';
 
 /// One row in the transactions list. Renders the type icon, a one-line
 /// description (or category fallback), the user-side account path, and the
@@ -18,6 +17,7 @@ class TransactionRow extends StatelessWidget {
   final Map<CurrencyCode, Currency> currenciesByCode;
   final VoidCallback onTap;
   final VoidCallback onEdit;
+  final VoidCallback onDuplicate;
   final VoidCallback onDelete;
   final VoidCallback onRestore;
 
@@ -27,6 +27,7 @@ class TransactionRow extends StatelessWidget {
     required this.currenciesByCode,
     required this.onTap,
     required this.onEdit,
+    required this.onDuplicate,
     required this.onDelete,
     required this.onRestore,
     super.key,
@@ -36,16 +37,13 @@ class TransactionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isTransfer = transaction.type == TransactionType.transfer;
-    final assetLeg = _assetLeg();
+    final assetLeg = transaction.assetLeg;
     final account = assetLeg == null ? null : accountsById[assetLeg.accountId];
     final currency = assetLeg == null
         ? null
         : currenciesByCode[assetLeg.currencyCode];
 
     final deleted = transaction.deleted;
-    final titleText = transaction.description.isNotEmpty
-        ? transaction.description
-        : (assetLeg?.categoryPath?.value ?? _typeLabel(transaction.type));
     final titleStyle = deleted
         ? theme.textTheme.bodyLarge?.copyWith(
             decoration: TextDecoration.lineThrough,
@@ -57,8 +55,8 @@ class TransactionRow extends StatelessWidget {
     // Expense/income only touch one asset account, so show just that path.
     final String? subtitleText;
     if (isTransfer) {
-      final from = _transferLeg(negative: true);
-      final to = _transferLeg(negative: false);
+      final from = transaction.outflowLeg;
+      final to = transaction.inflowLeg;
       final fromName = from == null ? '?' : accountsById[from.accountId]?.path;
       final toName = to == null ? '?' : accountsById[to.accountId]?.path;
       subtitleText = '${fromName ?? '?'} → ${toName ?? '?'}';
@@ -75,12 +73,12 @@ class TransactionRow extends StatelessWidget {
 
     return ListTile(
       leading: CircleAvatar(
-        backgroundColor: _typeColor(transaction.type, theme)
-            .withValues(alpha: 0.15),
-        foregroundColor: _typeColor(transaction.type, theme),
-        child: Icon(_typeIcon(transaction.type)),
+        backgroundColor: transaction.type.color(theme).withValues(alpha: 0.15),
+        foregroundColor: transaction.type.color(theme),
+        child: Icon(transaction.type.icon),
       ),
-      title: Text(titleText, style: titleStyle, overflow: TextOverflow.ellipsis),
+      title: Text(transaction.title,
+          style: titleStyle, overflow: TextOverflow.ellipsis),
       subtitle: subtitleText == null ? null : Text(subtitleText),
       trailing: SizedBox(
         width: 140,
@@ -94,8 +92,7 @@ class TransactionRow extends StatelessWidget {
                       amountText,
                       textAlign: TextAlign.right,
                       style: theme.textTheme.titleMedium?.copyWith(
-                        color: _amountColor(transaction.type,
-                            assetLeg!.amount, theme),
+                        color: transaction.type.amountColor(theme),
                       ),
                     ),
             ),
@@ -104,6 +101,8 @@ class TransactionRow extends StatelessWidget {
                 switch (a) {
                   case _RowAction.edit:
                     onEdit();
+                  case _RowAction.duplicate:
+                    onDuplicate();
                   case _RowAction.delete:
                     onDelete();
                   case _RowAction.restore:
@@ -117,6 +116,14 @@ class TransactionRow extends StatelessWidget {
                     child: ListTile(
                       leading: Icon(Icons.edit_outlined),
                       title: Text('Edit'),
+                    ),
+                  ),
+                if (!deleted)
+                  const PopupMenuItem(
+                    value: _RowAction.duplicate,
+                    child: ListTile(
+                      leading: Icon(Icons.copy_outlined),
+                      title: Text('Duplicate'),
                     ),
                   ),
                 if (!deleted)
@@ -140,59 +147,10 @@ class TransactionRow extends StatelessWidget {
           ],
         ),
       ),
-      onTap: deleted ? null : onTap,
+      onTap: onTap,
     );
   }
 
-  /// Pick the "asset side" leg: for expense/income it's the leg whose account
-  /// is *not* the built-in sink/source. For transfers either leg works — by
-  /// convention we show the outflow (negative amount).
-  Leg? _assetLeg() {
-    if (transaction.legs.isEmpty) return null;
-    if (transaction.type == TransactionType.transfer) {
-      return _transferLeg(negative: true) ?? transaction.legs.first;
-    }
-    return transaction.legs.firstWhere(
-      (l) => l.accountId != Account.expenseId && l.accountId != Account.incomeId,
-      orElse: () => transaction.legs.first,
-    );
-  }
-
-  /// The outflow (`negative: true`) or inflow leg of a transfer, or null if the
-  /// transaction has no leg of that sign.
-  Leg? _transferLeg({required bool negative}) {
-    for (final l in transaction.legs) {
-      if (negative ? l.amount < Decimal.zero : l.amount > Decimal.zero) {
-        return l;
-      }
-    }
-    return null;
-  }
 }
 
-IconData _typeIcon(TransactionType t) => switch (t) {
-      TransactionType.expense => Icons.north_east,
-      TransactionType.income => Icons.south_west,
-      TransactionType.transfer => Icons.swap_horiz,
-    };
-
-Color _typeColor(TransactionType t, ThemeData theme) => switch (t) {
-      TransactionType.expense => Colors.red,
-      TransactionType.income => Colors.green,
-      TransactionType.transfer => theme.colorScheme.primary,
-    };
-
-Color _amountColor(TransactionType t, Decimal amount, ThemeData theme) =>
-    switch (t) {
-      TransactionType.expense => Colors.red.shade700,
-      TransactionType.income => Colors.green.shade700,
-      TransactionType.transfer => theme.colorScheme.onSurfaceVariant,
-    };
-
-String _typeLabel(TransactionType t) => switch (t) {
-      TransactionType.expense => 'Expense',
-      TransactionType.income => 'Income',
-      TransactionType.transfer => 'Transfer',
-    };
-
-enum _RowAction { edit, delete, restore }
+enum _RowAction { edit, duplicate, delete, restore }

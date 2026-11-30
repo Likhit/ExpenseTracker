@@ -71,11 +71,14 @@ lib/
 
   providers/                        # Riverpod providers (@riverpod codegen)
     ledger_provider.dart            # ledger + ledgerState + accounts/categories/currencies/transactions
+    transactions_filter_provider.dart # list filter, kept for the session
 
   ui/                               # see "UX Specification" below
+    transaction_actions.dart        # add/open/edit/duplicate/delete/restore, shared by screens
     screens/
       home_screen.dart              # placeholder
       transactions_screen.dart
+      transaction_details_screen.dart
       accounts_screen.dart
       reports_screen.dart           # placeholder
       settings_screen.dart

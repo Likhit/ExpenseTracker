@@ -23,9 +23,14 @@ const _uuid = Uuid();
 /// it. Cross-currency transfers ask for both legs' amounts independently and
 /// record `metadata.exchangeRate` so the engine accepts the unbalanced sum.
 class TransferEntryScreen extends ConsumerStatefulWidget {
+  /// Edited in place when given.
   final Transaction? existing;
 
-  const TransferEntryScreen({this.existing, super.key});
+  /// Prefills a *new* transfer, dated today.
+  final Transaction? template;
+
+  const TransferEntryScreen({this.existing, this.template, super.key})
+      : assert(existing == null || template == null);
 
   @override
   ConsumerState<TransferEntryScreen> createState() =>
@@ -43,8 +48,11 @@ class _TransferEntryScreenState extends ConsumerState<TransferEntryScreen> {
   late DateTime _date;
   String? _saveError;
   bool _saving = false;
-  // Guards the one-shot resolution of the from/to account objects for an edit.
+  // Guards the one-shot resolution of the from/to account objects to prefill.
   bool _prefilled = false;
+
+  /// What the fields are prefilled from, if anything.
+  Transaction? get _source => widget.existing ?? widget.template;
 
   bool get _crossCurrency =>
       _currencyFrom != null &&
@@ -54,14 +62,14 @@ class _TransferEntryScreenState extends ConsumerState<TransferEntryScreen> {
   @override
   void initState() {
     super.initState();
-    final existing = widget.existing;
-    _date = existing?.date ?? DateTime.now();
-    _description = TextEditingController(text: existing?.description ?? '');
-    if (existing != null && existing.legs.length == 2) {
+    final source = _source;
+    _date = widget.existing?.date ?? DateTime.now();
+    _description = TextEditingController(text: source?.description ?? '');
+    if (source != null && source.legs.length == 2) {
       // The "from" leg has the negative amount; "to" has the positive.
       final from =
-          existing.legs.firstWhere((l) => l.amount < Decimal.zero);
-      final to = existing.legs.firstWhere((l) => l.amount > Decimal.zero);
+          source.legs.firstWhere((l) => l.amount < Decimal.zero);
+      final to = source.legs.firstWhere((l) => l.amount > Decimal.zero);
       _amountFrom = from.amount.abs();
       _amountTo = to.amount;
       _currencyFrom = from.currencyCode;
@@ -99,18 +107,19 @@ class _TransferEntryScreenState extends ConsumerState<TransferEntryScreen> {
     setState(() => _to = picked);
   }
 
-  /// Resolve the from/to account objects for an edit once the accounts provider
+  /// Resolve the from/to account objects to prefill once the accounts provider
   /// has loaded. Runs once.
   void _prefillAccounts(List<Account> accounts) {
-    final existing = widget.existing;
-    if (existing == null || _prefilled || existing.legs.length != 2) return;
+    final source = _source;
+    if (source == null || _prefilled || source.legs.length != 2) return;
     _prefilled = true;
     Account? lookup(AccountId id) => accounts
-        .where((a) => a.id == id)
+        // An edit keeps an account deleted since; a new entry shouldn't use it.
+        .where((a) => a.id == id && (widget.existing != null || !a.deleted))
         .cast<Account?>()
         .firstWhere((_) => true, orElse: () => null);
-    final fromLeg = existing.legs.firstWhere((l) => l.amount < Decimal.zero);
-    final toLeg = existing.legs.firstWhere((l) => l.amount > Decimal.zero);
+    final fromLeg = source.legs.firstWhere((l) => l.amount < Decimal.zero);
+    final toLeg = source.legs.firstWhere((l) => l.amount > Decimal.zero);
     _from = lookup(fromLeg.accountId);
     _to = lookup(toLeg.accountId);
   }

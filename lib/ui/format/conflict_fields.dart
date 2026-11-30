@@ -32,7 +32,7 @@ Map<String, String> conflictFields(
             'Type': t.type.name,
             'Date': _date(t.date),
             'Entries': [for (final l in t.legs) _leg(l, accountPaths)].join('\n'),
-            'Exchange rate': _exchangeRate(t.metadata),
+            'Exchange rate': exchangeRateText(t.metadata),
             'Other details': _otherMetadata(t.metadata),
           },
         Account a => {
@@ -81,7 +81,8 @@ String _leg(Leg leg, Map<AccountId, String> accountPaths) {
       '${category == null ? '' : ' (${category.value})'}';
 }
 
-String _exchangeRate(Map<String, dynamic>? metadata) =>
+/// `1 USD = 0.9 EUR`, or a dash when there is no rate.
+String exchangeRateText(Map<String, dynamic>? metadata) =>
     switch (metadata?['exchangeRate']) {
       {'from': final from, 'to': final to, 'rate': final rate} =>
         '1 $from = $rate $to',

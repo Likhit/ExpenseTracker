@@ -7,43 +7,8 @@ import '../../models/category.dart';
 import '../../models/ids.dart';
 import '../../models/transaction.dart';
 import '../../providers/ledger_provider.dart';
-
-/// Filter state for the transactions list. All fields are optional — a missing
-/// field means "no constraint on that dimension". The screen passes this to
-/// `LedgerFilter` at query time.
-class TransactionsFilter {
-  final Set<TransactionType>? types;
-  final Set<AccountId>? accounts;
-  final Set<CategoryPath>? categories;
-  final DateTimeRange? dateRange;
-
-  const TransactionsFilter({
-    this.types,
-    this.accounts,
-    this.categories,
-    this.dateRange,
-  });
-
-  bool get isEmpty =>
-      types == null && accounts == null && categories == null && dateRange == null;
-
-  TransactionsFilter copyWith({
-    Set<TransactionType>? types,
-    Set<AccountId>? accounts,
-    Set<CategoryPath>? categories,
-    DateTimeRange? dateRange,
-    bool clearTypes = false,
-    bool clearAccounts = false,
-    bool clearCategories = false,
-    bool clearDateRange = false,
-  }) =>
-      TransactionsFilter(
-        types: clearTypes ? null : (types ?? this.types),
-        accounts: clearAccounts ? null : (accounts ?? this.accounts),
-        categories: clearCategories ? null : (categories ?? this.categories),
-        dateRange: clearDateRange ? null : (dateRange ?? this.dateRange),
-      );
-}
+import '../../providers/transactions_filter_provider.dart';
+import '../format/transaction_display.dart';
 
 /// Filter chip bar across the top of the transactions list. Each chip opens a
 /// focused multi-select sheet (or date range picker for the date chip), and
@@ -116,7 +81,7 @@ class TransactionsFilterBar extends ConsumerWidget {
         initial: selected,
         options: [
           for (final t in TransactionType.values)
-            _Option(value: t, label: _typeLabel(t)),
+            _Option(value: t, label: t.label),
         ],
       ),
     );
@@ -319,15 +284,9 @@ class _MultiSelectSheetState<T> extends State<_MultiSelectSheet<T>> {
 
 String _typeChipLabel(Set<TransactionType>? types) {
   if (types == null) return 'Type';
-  if (types.length == 1) return _typeLabel(types.single);
+  if (types.length == 1) return types.single.label;
   return '${types.length} types';
 }
-
-String _typeLabel(TransactionType t) => switch (t) {
-      TransactionType.expense => 'Expense',
-      TransactionType.income => 'Income',
-      TransactionType.transfer => 'Transfer',
-    };
 
 String _accountChipLabel(Set<AccountId>? accounts, List<Account> all) {
   if (accounts == null) return 'Account';

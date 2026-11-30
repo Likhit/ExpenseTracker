@@ -31,16 +31,19 @@ const _uuid = Uuid();
 ///
 /// Editing an existing transaction is supported by passing [existing] —
 /// fields are prefilled and Save reuses the existing id (which the engine's
-/// append-chain treats as a new version).
+/// append-chain treats as a new version). Passing [template] instead prefills a
+/// *new* transaction, dated today.
 class ExpenseIncomeEntryScreen extends ConsumerStatefulWidget {
   final TransactionType type;
   final Transaction? existing;
+  final Transaction? template;
 
   const ExpenseIncomeEntryScreen({
     required this.type,
     this.existing,
+    this.template,
     super.key,
-  });
+  }) : assert(existing == null || template == null);
 
   @override
   ConsumerState<ExpenseIncomeEntryScreen> createState() =>
@@ -57,24 +60,27 @@ class _ExpenseIncomeEntryScreenState
   late DateTime _date;
   String? _saveError;
   bool _saving = false;
-  // Set once the account/category objects behind an edit's asset leg have been
+  // Set once the account/category objects behind a prefill's asset leg have been
   // resolved from the (async) providers. Guards the one-shot prefill in build.
   bool _prefilled = false;
 
   bool get _isExpense => widget.type == TransactionType.expense;
   bool get _isEdit => widget.existing != null;
 
+  /// What the fields are prefilled from, if anything.
+  Transaction? get _source => widget.existing ?? widget.template;
+
   @override
   void initState() {
     super.initState();
-    final existing = widget.existing;
-    _date = existing?.date ?? DateTime.now();
-    _description = TextEditingController(text: existing?.description ?? '');
-    // For edits, pull the prefill from the asset-side leg (the one not on the
+    final source = _source;
+    _date = widget.existing?.date ?? DateTime.now();
+    _description = TextEditingController(text: source?.description ?? '');
+    // Pull the prefill from the asset-side leg (the one not on the
     // built-in sink/source). The account/category *objects* need the providers
-    // loaded, so they're resolved lazily in build (see `_prefillFromExisting`).
-    if (existing != null) {
-      final assetLeg = existing.legs.firstWhere((l) =>
+    // loaded, so they're resolved lazily in build (see `_prefill`).
+    if (source != null) {
+      final assetLeg = source.legs.firstWhere((l) =>
           l.accountId != Account.expenseId && l.accountId != Account.incomeId);
       _amount = assetLeg.amount.abs();
       _currency = assetLeg.currencyCode;
@@ -193,17 +199,17 @@ class _ExpenseIncomeEntryScreenState
     Navigator.of(context).pop(tx);
   }
 
-  /// Resolve an edit's account/category *objects* from the loaded providers and
+  /// Resolve the source's account/category *objects* from the loaded providers and
   /// fill the pickers. Runs once, when both providers have a value.
-  void _prefillFromExisting(
-      List<Account> accounts, List<Category> categories) {
-    final existing = widget.existing;
-    if (existing == null || _prefilled) return;
+  void _prefill(List<Account> accounts, List<Category> categories) {
+    final source = _source;
+    if (source == null || _prefilled) return;
     _prefilled = true;
-    final assetLeg = existing.legs.firstWhere((l) =>
+    final assetLeg = source.legs.firstWhere((l) =>
         l.accountId != Account.expenseId && l.accountId != Account.incomeId);
     _account = accounts
-        .where((a) => a.id == assetLeg.accountId)
+        // An edit keeps an account deleted since; a new entry shouldn't use it.
+        .where((a) => a.id == assetLeg.accountId && (_isEdit || !a.deleted))
         .cast<Account?>()
         .firstWhere((_) => true, orElse: () => null);
     final path = assetLeg.categoryPath;
@@ -218,7 +224,7 @@ class _ExpenseIncomeEntryScreenState
             id: CategoryId(_uuid.v4()),
             path: path,
             parentType: widget.type,
-            createdAt: existing.createdAt,
+            createdAt: source.createdAt,
           );
     }
   }
@@ -248,10 +254,10 @@ class _ExpenseIncomeEntryScreenState
         _currency = preferred ?? active.first.code;
       }
     }
-    // One-shot prefill of the account/category tiles for edits, once both the
+    // One-shot prefill of the account/category tiles, once both the
     // accounts and categories providers have resolved.
     if (accountsAsync.hasValue && categoriesAsync.hasValue) {
-      _prefillFromExisting(accountsAsync.value!, categoriesAsync.value!);
+      _prefill(accountsAsync.value!, categoriesAsync.value!);
     }
 
     return CallbackShortcuts(
