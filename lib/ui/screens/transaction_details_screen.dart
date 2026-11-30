@@ -88,10 +88,7 @@ class _Details extends StatelessWidget {
 
   String _money(Leg leg, {bool unsigned = false}) {
     final amount = unsigned ? leg.amount.abs() : leg.amount;
-    final currency = currencies[leg.currencyCode];
-    return currency == null
-        ? formatMoneyByCode(amount, leg.currencyCode)
-        : formatMoney(amount, currency);
+    return formatMoney(amount, leg.currencyCode, currencies);
   }
 
   /// One amount, or both sides of a cross-currency transfer.

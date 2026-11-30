@@ -112,9 +112,7 @@ class _Header extends ConsumerWidget {
             Text('No transactions yet', style: theme.textTheme.titleMedium),
           for (final MapEntry(:key, :value) in balances.entries)
             Text(
-              currencies[key] == null
-                  ? formatMoneyByCode(_shown(account, value), key)
-                  : formatMoney(_shown(account, value), currencies[key]),
+              formatMoney(_shown(account, value), key, currencies),
               style: theme.textTheme.headlineSmall,
             ),
           if (account.deleted)
@@ -240,9 +238,7 @@ class _BodyState extends ConsumerState<_Body>
                         for (final p in points)
                           SeriesPoint(p.date, _shown(_account, p.value)),
                       ],
-                      format: (v) => currencies[code] == null
-                          ? formatMoneyByCode(v, code)
-                          : formatMoney(v, currencies[code]),
+                      format: (v) => formatMoney(v, code, currencies),
                     ),
                   ),
                 ],

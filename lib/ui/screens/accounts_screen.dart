@@ -173,7 +173,8 @@ class _AccountTile extends ConsumerWidget {
         balanceWidgets.add(Text(
           formatMoney(
               account.type == AccountType.income ? -entry.value : entry.value,
-              currencies[entry.key]),
+              entry.key,
+              currencies),
           style: theme.textTheme.bodyMedium,
         ));
       }

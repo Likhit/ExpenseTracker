@@ -43,9 +43,6 @@ class TransactionRow extends StatelessWidget {
     final isTransfer = transaction.type == TransactionType.transfer;
     final assetLeg = transaction.assetLeg;
     final account = assetLeg == null ? null : accountsById[assetLeg.accountId];
-    final currency = assetLeg == null
-        ? null
-        : currenciesByCode[assetLeg.currencyCode];
 
     final deleted = transaction.deleted;
     final titleStyle = deleted
@@ -83,7 +80,9 @@ class TransactionRow extends StatelessWidget {
       amountText = assetLeg == null
           ? null
           : formatMoney(
-              isTransfer ? assetLeg.amount.abs() : assetLeg.amount, currency);
+              isTransfer ? assetLeg.amount.abs() : assetLeg.amount,
+              assetLeg.currencyCode,
+              currenciesByCode);
     }
 
     return ListTile(
@@ -176,7 +175,7 @@ class TransactionRow extends StatelessWidget {
     }
     return [
       for (final MapEntry(:key, :value) in sums.entries)
-        formatMoney(value, currenciesByCode[key]),
+        formatMoney(value, key, currenciesByCode),
     ].join('\n');
   }
 }
