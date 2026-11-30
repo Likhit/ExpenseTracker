@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'income_expense_report_screen.dart';
 import 'spending_report_screen.dart';
 
 /// Hub listing every report.
@@ -17,6 +18,12 @@ class ReportsScreen extends StatelessWidget {
               title: 'Spending by category',
               subtitle: 'Where the money goes, down to the transactions',
               builder: SpendingReportScreen.new,
+            ),
+            _ReportCard(
+              icon: Icons.bar_chart,
+              title: 'Income vs expenses',
+              subtitle: 'What comes in and goes out, by month or week',
+              builder: IncomeExpenseReportScreen.new,
             ),
           ],
         ),

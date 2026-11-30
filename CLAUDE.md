@@ -395,7 +395,7 @@ Same shape as Expense, but step 3 is the *destination* account (where the money 
 A single hub with cards/tiles for each report. Tapping a card opens the drilldown.
 
 - **Spending by category** — ranked bars of expenses grouped by category, per currency; tap a category to break it down further, then to the underlying transactions. Powered by `ledger.query(filter, groupBy: [byCurrency, byCategory(depth: …), …])`.
-- **Income vs expense over time** — stacked bar chart per month/week, configurable. Powered by `ledger.query(filter, groupBy: [byTime(month), byTransactionType])`.
+- **Income vs expense over time** — income and expenses side by side per month/week, switchable, with a table of exact figures, per currency. Powered by `ledger.query(filter, groupBy: [byTime(month), byTransactionType])`.
 - **Net worth trend** — asset and liability balances summed over time, one line chart per currency. Time-bucketed.
 - **Budget vs actual** — per-category budget set in Settings; progress bar per category for the current period.
 - **Account balances** — grouped view of every asset/liability account's current balance with multi-currency support.

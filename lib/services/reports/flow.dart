@@ -48,3 +48,18 @@ Map<CurrencyCode, Decimal> addAmounts(
       sum.update(code, (v) => v + amount, ifAbsent: () => amount));
   return sum;
 }
+
+/// The last [count] periods up to the latest in [flows], oldest first, with
+/// empty ones filled in. Starts no earlier than the first period in [flows].
+List<(DateTime, Flow)> recentFlows(
+    Map<DateTime, Flow> flows, TimeBucket bucket,
+    {int count = 12}) {
+  if (flows.isEmpty) return const [];
+  final starts = flows.keys.toList()..sort();
+  return [
+    for (var back = count - 1; back >= 0; back--)
+      if (bucket.shift(starts.last, -back) case final start
+          when !start.isBefore(starts.first))
+        (start, flows[start] ?? const Flow()),
+  ];
+}
