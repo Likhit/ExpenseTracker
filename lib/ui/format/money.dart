@@ -25,3 +25,14 @@ String formatMoney(Decimal amount, CurrencyCode code,
       ? '$sign$symbol$number'
       : '${code.value} $sign$number';
 }
+
+/// [amounts] in display order: the [first] currency, then by code.
+List<MapEntry<CurrencyCode, Decimal>> inDisplayOrder(
+    Map<CurrencyCode, Decimal> amounts, CurrencyCode? first) {
+  int rank(CurrencyCode code) => code == first ? 0 : 1;
+  return amounts.entries.toList()
+    ..sort((a, b) {
+      final byRank = rank(a.key).compareTo(rank(b.key));
+      return byRank != 0 ? byRank : a.key.value.compareTo(b.key.value);
+    });
+}

@@ -1,8 +1,10 @@
 import 'package:decimal/decimal.dart';
 
+import '../../models/account.dart';
 import '../../models/ids.dart';
 import '../query/ledger_group.dart';
 import '../query/ledger_stats.dart';
+import 'flow.dart';
 
 typedef Balances = Map<AccountId, Map<CurrencyCode, Decimal>>;
 
@@ -23,4 +25,41 @@ Balances balancesFrom(QueryResult result) {
     }
   }
   return balances;
+}
+
+/// What the user owns minus what they owe, per currency. Deleted accounts still
+/// count: deleting one hides it, but doesn't undo its transactions.
+Map<CurrencyCode, Decimal> netWorth(
+    Balances balances, Iterable<Account> accounts) {
+  var total = <CurrencyCode, Decimal>{};
+  for (final account in accounts) {
+    if (!account.countsToNetWorth) continue;
+    total = addAmounts(total, balances[account.id] ?? const {});
+  }
+  return total;
+}
+
+extension NetWorthAccount on Account {
+  bool get countsToNetWorth =>
+      type == AccountType.asset || type == AccountType.liability;
+}
+
+/// The [count] active asset accounts holding the most. Amounts in different
+/// currencies can't be compared, so accounts holding [currency] come first,
+/// ordered by how much of it, and then the rest by name.
+List<Account> topAccounts(
+    Balances balances, Iterable<Account> accounts, CurrencyCode? currency,
+    {int count = 5}) {
+  Decimal? held(Account a) => balances[a.id]?[currency];
+  final candidates = [
+    for (final a in accounts)
+      if (!a.deleted && a.type == AccountType.asset && balances[a.id] != null) a,
+  ]..sort((a, b) {
+      final inA = held(a);
+      final inB = held(b);
+      if (inA != null && inB != null && inA != inB) return inB.compareTo(inA);
+      if ((inA == null) != (inB == null)) return inA == null ? 1 : -1;
+      return a.path.compareTo(b.path);
+    });
+  return candidates.take(count).toList();
 }

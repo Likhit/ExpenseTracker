@@ -16,6 +16,9 @@ Future<void> addTransaction(BuildContext context) async {
   await _openEntry(context, type);
 }
 
+Future<void> addTransactionOfType(BuildContext context, TransactionType type) =>
+    _openEntry(context, type);
+
 Future<void> openTransaction(BuildContext context, Transaction tx) =>
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => TransactionDetailsScreen(id: tx.id),

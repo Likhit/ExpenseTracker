@@ -6,6 +6,7 @@ import '../../providers/settings_provider.dart';
 import '../../services/app_settings.dart';
 import '../../services/ledger_state.dart';
 import '../sync_folder_picker.dart';
+import '../widgets/section_header.dart';
 import 'categories_screen.dart';
 import 'currencies_screen.dart';
 
@@ -25,7 +26,7 @@ class SettingsScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         children: [
-          const _SectionHeader('Data'),
+          const SectionHeader('Data'),
           ListTile(
             leading: const Icon(Icons.folder_outlined),
             title: const Text('Sync folder'),
@@ -45,7 +46,7 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => _rebuildViews(context, ref),
           ),
           const Divider(),
-          const _SectionHeader('Preferences'),
+          const SectionHeader('Preferences'),
           ListTile(
             leading: const Icon(Icons.payments_outlined),
             title: const Text('Default currency'),
@@ -65,7 +66,7 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => _editTheme(context, ref, settings),
           ),
           const Divider(),
-          const _SectionHeader('Manage'),
+          const SectionHeader('Manage'),
           ListTile(
             leading: const Icon(Icons.category_outlined),
             title: const Text('Categories'),
@@ -229,23 +230,3 @@ String _themeLabel(AppThemeMode m) => switch (m) {
     };
 
 enum _SyncFolderAction { choose, local }
-
-class _SectionHeader extends StatelessWidget {
-  final String label;
-
-  const _SectionHeader(this.label);
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      child: Text(
-        label,
-        style: theme.textTheme.labelLarge?.copyWith(
-          color: theme.colorScheme.primary,
-        ),
-      ),
-    );
-  }
-}

@@ -4,12 +4,12 @@ import '../../models/ids.dart';
 import '../../models/leg.dart';
 import '../../models/path_helper.dart';
 import '../../models/transaction.dart';
+import 'time_bucket.dart';
+
+export 'time_bucket.dart';
 
 part 'ledger_group.freezed.dart';
 part 'ledger_group.g.dart';
-
-/// Time-bucket granularity for [GroupDimension.byTime].
-enum TimeBucket { day, week, month, year }
 
 /// One axis to group by. Compose multiple dimensions into a list for
 /// nested grouping; `[ByAccount, ByCurrency]` produces a tree keyed by
@@ -44,7 +44,7 @@ sealed class GroupDimension with _$GroupDimension {
       ByAccount() => GroupKey.account(leg.accountId),
       ByCategory(:final depth) => _categoryKey(leg.categoryPath, depth),
       ByCurrency() => GroupKey.currency(leg.currencyCode),
-      ByTime(:final bucket) => GroupKey.time(_bucketStart(tx.date, bucket)),
+      ByTime(:final bucket) => GroupKey.time(bucket.startOf(tx.date)),
       ByTransactionType() => GroupKey.transactionType(tx.type),
     };
   }
@@ -52,21 +52,6 @@ sealed class GroupDimension with _$GroupDimension {
   GroupKey _categoryKey(CategoryPath? path, int depth) {
     if (path == null) return const GroupKey.none();
     return GroupKey.category(path.truncated(depth));
-  }
-
-  DateTime _bucketStart(DateTime d, TimeBucket b) {
-    switch (b) {
-      case TimeBucket.day:
-        return DateTime.utc(d.year, d.month, d.day);
-      case TimeBucket.week:
-        final day = DateTime.utc(d.year, d.month, d.day);
-        // ISO weekday: Monday=1..Sunday=7. Anchor weeks to Monday.
-        return day.subtract(Duration(days: day.weekday - 1));
-      case TimeBucket.month:
-        return DateTime.utc(d.year, d.month, 1);
-      case TimeBucket.year:
-        return DateTime.utc(d.year, 1, 1);
-    }
   }
 }
 

@@ -8,6 +8,7 @@ import '../account_actions.dart';
 import '../format/account_display.dart';
 import '../format/money.dart';
 import '../widgets/account_edit_dialog.dart';
+import '../widgets/section_header.dart';
 
 /// Accounts list: a pinned "System accounts" section for the built-in
 /// Expense/Income, followed by user-created accounts grouped by the root
@@ -93,11 +94,11 @@ class _AccountsList extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: 80),
       children: [
         if (builtins.isNotEmpty) ...[
-          const _SectionHeader(label: 'System accounts'),
+          const SectionHeader('System accounts'),
           for (final a in builtins) _AccountTile(account: a, readOnly: true),
         ],
         for (final root in roots) ...[
-          _SectionHeader(label: root),
+          SectionHeader(root),
           for (final a in grouped[root]!) _AccountTile(account: a),
         ],
       ],
@@ -129,26 +130,6 @@ class _EmptyAccounts extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SectionHeader extends StatelessWidget {
-  final String label;
-
-  const _SectionHeader({required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      child: Text(
-        label,
-        style: theme.textTheme.labelLarge?.copyWith(
-          color: theme.colorScheme.primary,
         ),
       ),
     );

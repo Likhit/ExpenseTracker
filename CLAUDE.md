@@ -63,6 +63,7 @@ lib/
     reports/                        # pure functions from query results to report data
     query/
       ledger_filter.dart            # filter spec
+      time_bucket.dart              # day/week/month/year bucketing
       ledger_group.dart             # group dimensions + sealed GroupKey
       ledger_query.dart             # (filter, groupBy) as one value, for providers
       ledger_stats.dart             # Stats container + sealed QueryResult + TransactionSource
@@ -74,6 +75,7 @@ lib/
 
   providers/                        # Riverpod providers (@riverpod codegen)
     ledger_provider.dart            # ledger + ledgerState + accounts/categories/currencies/transactions
+    dashboard_provider.dart         # today, period flows, default currency
     balances_provider.dart          # view-backed balances, currenciesByCode
     view_store_provider.dart        # views.db, shared by all ledger folders
     transactions_filter_provider.dart # list filter, kept for the session
@@ -82,7 +84,7 @@ lib/
     transaction_actions.dart        # add/open/edit/duplicate/delete/restore, shared by screens
     account_actions.dart            # open/edit/delete/restore, shared by screens
     screens/
-      home_screen.dart              # placeholder
+      home_screen.dart              # dashboard
       transactions_screen.dart
       transaction_details_screen.dart
       accounts_screen.dart
@@ -94,6 +96,7 @@ lib/
       conflict_screen.dart          # side-by-side resolution of EntityConflicts
     widgets/
       charts/                       # fl_chart wrappers
+      section_header.dart
       transactions_list.dart        # grouped list, for all or one account
       app_shell.dart                # adaptive nav (NavigationBar < 600px, NavigationRail >=)
       conflict_gate.dart            # swaps the app for ConflictScreen while conflicted
@@ -343,10 +346,10 @@ Same shape as Expense, but step 3 is the *destination* account (where the money 
 ### Screen-by-screen content
 
 #### Home dashboard
-- **Header**: greeting + total net worth (sum of asset balances in the default currency, with per-currency breakdown on tap).
+- **Header**: greeting + total net worth: assets minus liabilities, one figure per currency (never converted), the default currency first.
 - **Summary cards** (this month, current period configurable in Settings):
   - Income (positive number, with last-month delta).
-  - Expenses (negative number, with last-month delta).
+  - Expenses (negative number, with last-month delta: spent more or less).
   - Net cash flow (income − expenses).
 - **Top accounts** — 3–5 highest-balance asset accounts, with sparkline or just current balance per currency.
 - **Recent transactions strip** — last 5 transactions; tap → transaction details.
@@ -393,7 +396,7 @@ A single hub with cards/tiles for each report. Tapping a card opens the drilldow
 
 - **Spending by category** — pie or bar chart of expenses grouped by category at depth 1; tap a slice to drill in to depth 2, then to the underlying transactions. Powered by `ledger.query(filter, groupBy: [byCategory(depth: …)])`.
 - **Income vs expense over time** — stacked bar chart per month/week, configurable. Powered by `ledger.query(filter, groupBy: [byTime(month), byTransactionType])`.
-- **Net worth trend** — line chart: asset-account balances summed (in default currency) over time. Time-bucketed.
+- **Net worth trend** — asset and liability balances summed over time, one line chart per currency. Time-bucketed.
 - **Budget vs actual** — per-category budget set in Settings; progress bar per category for the current period.
 - **Account balances** — grouped view of every asset/liability account's current balance with multi-currency support.
 
