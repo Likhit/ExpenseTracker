@@ -57,14 +57,18 @@ class JsonlStore<Id, T extends JsonlStorable<Id>> {
     await _file.writeAsString(buffer.toString(), mode: FileMode.append);
   }
 
-  /// Overwrites the file with only the given entities (used for merge).
+  /// Replaces the file with only the given entities (used for merge). Writes
+  /// a sibling temp file and renames it into place, so a crash leaves either
+  /// the old contents or the new ones.
   Future<void> writeAll(List<T> entities) async {
-    await _ensureFileExists();
+    await _file.parent.create(recursive: true);
     final buffer = StringBuffer();
     for (final entity in entities) {
       buffer.writeln(jsonEncode(entity.toJson()));
     }
-    await _file.writeAsString(buffer.toString());
+    final temp = File('${_file.path}.tmp');
+    await temp.writeAsString(buffer.toString(), flush: true);
+    await temp.rename(_file.path);
   }
 
   /// The whole chain in append order (oldest first). The forward counterpart

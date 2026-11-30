@@ -4,15 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'providers/ledger_provider.dart';
 import 'providers/settings_provider.dart';
 import 'services/app_settings.dart';
-import 'services/ledger_state.dart';
-import 'ui/screens/conflict_screen.dart';
 import 'ui/screens/loading_screen.dart';
 import 'ui/screens/onboarding/onboarding_screen.dart';
 import 'ui/widgets/app_shell.dart';
+import 'ui/widgets/conflict_gate.dart';
 
 /// Root of the app: a [MaterialApp] whose home gates on the async
-/// [LedgerService] and its post-sync [LedgerState], and whose `themeMode`
-/// follows the persisted [AppSettings].
+/// [LedgerService], and whose `themeMode` follows the persisted [AppSettings].
+/// A [ConflictGate] above the navigator replaces every page while the ledger
+/// has unresolved sync conflicts.
 class ExpenseTrackerApp extends ConsumerWidget {
   const ExpenseTrackerApp({super.key});
 
@@ -36,6 +36,7 @@ class ExpenseTrackerApp extends ConsumerWidget {
         ),
       ),
       themeMode: themeMode,
+      builder: (_, child) => ConflictGate(child: child!),
       home: const _RootGate(),
     );
   }
@@ -51,8 +52,8 @@ extension AppThemeModeX on AppThemeMode {
 }
 
 /// Decides what to show while/after [ledgerProvider] resolves: a loading
-/// splash, an error message, the conflict screen when the post-startup sync
-/// surfaced one, the onboarding wizard on first launch, or the main [AppShell].
+/// splash, an error message, the onboarding wizard on first launch, or the main
+/// [AppShell].
 class _RootGate extends ConsumerWidget {
   const _RootGate();
 
@@ -70,11 +71,7 @@ class _RootGate extends ConsumerWidget {
           ),
         ),
       ),
-      data: (service) {
-        final state = ref.watch(ledgerStateProvider).value ?? service.state;
-        if (state is LedgerConflicted) {
-          return ConflictScreen(conflictCount: state.conflicts.length);
-        }
+      data: (_) {
         // First-launch gate: show onboarding until it's marked complete.
         final onboarded = ref.watch(
           settingsProvider.select((s) => s.value?.onboardingComplete ?? false),

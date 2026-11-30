@@ -72,6 +72,47 @@ void main() {
     });
   });
 
+  group('mergeChains — re-merging', () {
+    test('a copy that was already merged adds nothing and does not conflict',
+        () {
+      final ours = chain([('p', 'p', 'l1'), ('x', 'ours', 'l2')]);
+      final copy = chain([('p', 'p', 'l1'), ('x', 'theirs', 'l3')]);
+      final first = mergeChains(ours, copy);
+      expect(first.conflicts, hasLength(1));
+
+      final again = mergeChains(first.merged, copy);
+      expect(again.merged, first.merged);
+      expect(again.conflicts, isEmpty);
+    });
+
+    test('a later copy from the same device brings only its new appends', () {
+      final merged = chain(
+          [('p', 'p', 'l1'), ('b', 'ours', 'l2'), ('x', 'theirs', 'l3')]);
+      final copy = chain(
+          [('p', 'p', 'l1'), ('x', 'theirs', 'l3'), ('x', 'newer', 'l4')]);
+
+      final result = mergeChains(merged, copy);
+      expect(result.conflicts, isEmpty); // they edited the version we have
+      expect(result.merged.map((x) => x.lineId),
+          [for (final l in ['l1', 'l2', 'l3', 'l4']) LineId.of(l)]);
+      expectLinear(result.merged);
+    });
+
+    test('opposite resolutions on two devices surface as a new conflict', () {
+      final a = chain([('x', 'o', 'l1'), ('x', 't', 'l2'), ('x', 'o', 'l3')]);
+      final b = chain([('x', 't', 'l2'), ('x', 'o', 'l1'), ('x', 't', 'l4')]);
+      expect(mergeChains(a, b).conflicts, hasLength(1));
+    });
+  });
+
+  test('mergeChains — the same change on both sides is not a conflict', () {
+    final ours = chain([('p', 'p', 'l1'), ('x', 'same', 'l2')]);
+    final theirs = chain([('p', 'p', 'l1'), ('x', 'same', 'l3')]);
+    final result = mergeChains(ours, theirs);
+    expect(result.conflicts, isEmpty);
+    expect(result.merged, hasLength(3));
+  });
+
   group('mergeChains — clean divergence (no shared entities)', () {
     test('rebases their suffix onto our tip, rewriting prev', () {
       // Shared prefix: l1. Ours adds l2 (entity b); theirs adds l3 (entity c).

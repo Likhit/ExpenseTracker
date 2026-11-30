@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:uuid/uuid.dart';
 
 import '../../models/line_id.dart';
@@ -108,29 +110,45 @@ class Repository<Id, T extends JsonlStorable<Id>>
   /// entity. Used by view catch-up, which replays appends one at a time.
   Stream<T> appendsReversed() => store.readReverse();
 
-  /// Folds every conflict copy of this file into one linear chain (a rebase),
-  /// rewrites the file with the result, and deletes the copies. Returns the
-  /// entities edited on both sides (see [EntityConflict]); empty when there
-  /// were no copies or no divergent edits. Multiple copies are merged
-  /// pairwise in filename order.
-  Future<List<EntityConflict<Id, T>>> merge() async {
+  /// Works out, without writing anything, how to fold this file's conflict
+  /// copies into one linear chain. Null when there are no copies.
+  ///
+  /// Copies are folded in filename order, stopping at the first that conflicts:
+  /// what "ours" means for the next copy depends on how that one is resolved,
+  /// so later copies wait for the next plan.
+  Future<MergePlan<Id, T>?> planMerge() async {
     final copies = await store.conflictCopies();
-    if (copies.isEmpty) return const [];
+    if (copies.isEmpty) return null;
 
-    var ours = await store.readForward();
-    final conflicts = <EntityConflict<Id, T>>[];
+    var merged = await store.readForward();
+    final folded = <File>[];
+    var conflicts = <EntityConflict<Id, T>>[];
     for (final copy in copies) {
-      final result = mergeChains<Id, T>(ours, copy.chain);
-      ours = result.merged;
-      conflicts.addAll(result.conflicts);
+      final result = mergeChains<Id, T>(merged, copy.chain);
+      merged = result.merged;
+      conflicts = result.conflicts;
+      folded.add(copy.file);
+      if (conflicts.isNotEmpty) break;
     }
+    return MergePlan._(this, merged, conflicts, folded);
+  }
 
-    await store.writeAll(ours);
-    for (final copy in copies) {
-      await store.deleteFile(copy.file);
+  Future<void> _applyMerge(
+      MergePlan<Id, T> plan, Set<EntityConflict> keepOurs) async {
+    final chain = [...plan.merged];
+    for (final conflict in plan.conflicts) {
+      if (!keepOurs.contains(conflict)) continue;
+      // Theirs is the latest after the merge; append ours again to override.
+      chain.add(conflict.ours.withChain(
+          lineId: _newLineId(), prev: chain.last.lineId!) as T);
     }
-    _tip = ours.isEmpty ? const LineId.first() : ours.last.lineId;
-    return conflicts;
+    await store.writeAll(chain);
+    _tip = chain.isEmpty ? const LineId.first() : chain.last.lineId;
+    // Only once the merged file is safely in place. A crash before this is
+    // harmless: merging the same copies again adds nothing.
+    for (final file in plan._copies) {
+      await store.deleteFile(file);
+    }
   }
 
   Future<T> save(T entity) async {
@@ -145,4 +163,26 @@ class Repository<Id, T extends JsonlStorable<Id>>
   /// Soft-deletes by appending a new chained version with deleted=true.
   Future<T> delete(T entity) =>
       save(entity.withDeleted(DateTime.now()) as T);
+}
+
+/// A merge worked out by [Repository.planMerge] but not yet written.
+class MergePlan<Id, T extends JsonlStorable<Id>> {
+  final Repository<Id, T> _repository;
+
+  /// The full merged chain, oldest first, with *theirs* as the latest version
+  /// of every conflicting entity.
+  final List<T> merged;
+
+  /// Entities edited on both sides. Must be decided before [apply].
+  final List<EntityConflict<Id, T>> conflicts;
+
+  final List<File> _copies;
+
+  MergePlan._(this._repository, this.merged, this.conflicts, this._copies);
+
+  /// Rewrites the repository file with the merged chain, then deletes the
+  /// copies it came from. Conflicts in [keepOurs] resolve to our version, all
+  /// others to theirs.
+  Future<void> apply(Set<EntityConflict> keepOurs) =>
+      _repository._applyMerge(this, keepOurs);
 }

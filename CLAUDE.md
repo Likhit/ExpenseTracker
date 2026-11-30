@@ -67,7 +67,7 @@ lib/
       ledger_view.dart              # LedgerView: a named query kept fresh on save
       view_store.dart               # sembast persistence for maintained views
 
-  app.dart                          # MaterialApp + RootGate (loading/conflict/shell)
+  app.dart                          # MaterialApp + RootGate (loading/onboarding/shell)
 
   providers/                        # Riverpod providers (@riverpod codegen)
     ledger_provider.dart            # ledger + ledgerState + accounts/categories/currencies/transactions
@@ -80,9 +80,10 @@ lib/
       reports_screen.dart           # placeholder
       settings_screen.dart
       loading_screen.dart           # splash while ledgerProvider resolves
-      conflict_screen.dart          # gate when sync surfaced EntityConflicts
+      conflict_screen.dart          # side-by-side resolution of EntityConflicts
     widgets/
       app_shell.dart                # adaptive nav (NavigationBar < 600px, NavigationRail >=)
+      conflict_gate.dart            # swaps the app for ConflictScreen while conflicted
       coming_soon.dart              # shared placeholder body
 ```
 
@@ -229,13 +230,19 @@ Edits and deletes append a new line with the same UUID and a newer `updatedAt`. 
 
 Every line carries `lineId` (sealed `LineId.of(uuid)` once persisted) and `prev` (`LineId.first` or `LineId.of(uuid)` — the file's previous tip). Files are therefore self-describing chains.
 
-### Conflict Resolution (Phase 1.9)
-`LedgerService.create` runs `ledger.sync()` on startup (also callable on demand, e.g. when a watcher reports the folder changed). `sync()`:
-1. For each repo file, `Repository.merge()` scans the folder for conflict copies (`transactions (1).jsonl`, …), folds them in pairwise via `mergeChains` (a chain rebase — see "Append-chain"), rewrites the file, and deletes the copies.
-2. Brings any registered views current over the transactions the merge appended — **incrementally**, by replaying appends after each view's watermark (`_replayInto`), never a full rebuild.
-3. If any merge surfaced `EntityConflict`s (entities edited on both sides after the fork — *all* such, not just timestamp ties), the ledger moves to `LedgerConflicted(conflicts)` and rejects writes (`save`/`delete` throw `StateError`) until `ledger.resolveConflicts({conflict: ConflictChoice.ours | theirs})` returns it to `LedgerReady`. The merge leaves *theirs* as the provisional latest, so choosing `theirs` is a no-op and `ours` re-appends our version. Read `ledger.state` to drive the UI's sync indicator.
+### Conflict Resolution (Phases 1.9, 2.9)
+Conflicts block the app, at startup and mid-session, until resolved. There is no separate conflict store: **the conflict copies on disk are the record**, so a restart finds the same conflicts again.
 
-`mergeChains` keeps each rebased append's original `lineId` (UUIDs don't collide) and rewrites only `prev`, so re-running a merge is idempotent; state stays latest-version-per-id, so no append is lost. The runtime file watcher (deciding *when* to call `sync()`) is deferred to the UI layer (M2).
+`LedgerService.create` runs `ledger.sync()` on startup, before any other write (also callable on demand, e.g. when a watcher reports the folder changed). `sync()`:
+1. Plans without writing: for each repo file, `Repository.planMerge()` scans the folder for conflict copies (`transactions (1).jsonl`, …) and folds them in pairwise via `mergeChains` (a chain rebase — see "Append-chain"), stopping at the first copy that conflicts. Later copies wait for the next round, because what "ours" means for them depends on the choice.
+2. No conflicts in any file → applies the plans (`MergePlan.apply`: write a temp file, rename it into place, then delete the copies), brings registered views current **incrementally** by replaying appends after each view's watermark (`_replayInto`), and ensures the built-in accounts.
+3. Any `EntityConflict` → **writes nothing**, keeps every copy, and moves to `LedgerConflicted(conflicts)`. `save`/`delete` throw `StateError`; built-in accounts and currency seeding wait.
+
+`ledger.resolveConflicts({conflict: ConflictChoice.ours | theirs})` must cover every conflict. It re-plans first: if the conflicts are no longer the same it applies nothing, refreshes `state` and returns false. Otherwise it applies the plans — *theirs* is the latest after a merge, and `ours` is appended again to override it — and re-syncs, which may surface the next copy's conflicts.
+
+An entity conflicts when each side's latest version is unknown to the other, unless the two have the same content (ignoring `lineId`, `prev` and timestamps — e.g. the built-in accounts created on two devices). `mergeChains` keeps each rebased append's original `lineId`, rewrites only `prev`, and skips appends already present, so re-running a merge after a crash is a no-op and no append is lost.
+
+`save`, `delete`, `sync` and `resolveConflicts` run one at a time. In the UI, `ConflictGate` sits above the navigator (`MaterialApp.builder`) and swaps every page for `ConflictScreen`. "Ours" is the repository file and "theirs" the conflict copy; which device wrote which depends on the sync service, so the UI labels them "Current version" and "Conflict copy". The runtime file watcher (deciding *when* to call `sync()`) is Phase 2.10.
 
 ## Testing Strategy
 
@@ -397,7 +404,7 @@ Every report shares a top filter bar (date range, account, category). Filter sta
 - **Category picker UX**: icon grid for roots → search-driven fuzzy match → "Create new category" inline confirmation. Inline creation generates a new `Category` with `parentType` derived from the flow (expense vs income) and inherits the parent root's icon/color.
 - **Soft delete is reversible**: every list with deletable items offers "Show deleted" and "Restore". The append-only JSONL keeps the history.
 - **Validation surfaces inline**: `Transaction.validate()` returns a `ValidationResult` with a message; the form shows it under the offending field. Common cases: legs don't balance, cross-currency transfer missing exchange rate, category on a built-in account leg.
-- **Sync status indicator** lives in the app bar: shows "synced", "syncing", "conflict — tap to resolve". The conflict screen lists `EntityConflict`s with side-by-side "yours" vs "theirs" diffs and a per-entity pick (Phase 1.9).
+- **Sync status indicator** lives in the app bar: shows "synced", "syncing". A conflict replaces the whole app with the conflict screen, which lists `EntityConflict`s with side-by-side "Current version" vs "Conflict copy" diffs and a per-entity pick (Phase 2.9).
 - **Pre-computed views are invisible to users**: balance / spending lookups feel instant. The "Rebuild pre-computed views" button in Settings exists for support; under normal use, push updates keep them fresh (Phase 1.8).
 
 ### Out of scope for v0 design

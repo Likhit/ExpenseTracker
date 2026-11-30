@@ -3,15 +3,18 @@ import 'package:uuid/uuid.dart';
 import '../models/currency.dart';
 import '../models/ids.dart';
 import 'ledger_service.dart';
+import 'ledger_state.dart';
 
 /// Seeds the currencies repo with a small curated set of common fiats and
 /// cryptos, but only on a truly fresh ledger (zero entries — including
 /// soft-deleted, so a user who deliberately cleared the list isn't fought).
 ///
 /// Matches the UX-spec onboarding default list (USD, EUR, GBP, INR, JPY, BTC,
-/// ETH). The user can prune or extend the set from the Currencies screen at
+/// ETH). Skipped while the ledger is conflicted, as nothing may be written then;
+/// the next launch seeds instead. The user can prune or extend the set from the Currencies screen at
 /// any time.
 Future<void> seedDefaultCurrenciesIfEmpty(LedgerService ledger) async {
+  if (ledger.state is! LedgerReady) return;
   final existing = await ledger.currencies.getAll();
   if (existing.isNotEmpty) return;
   const uuid = Uuid();

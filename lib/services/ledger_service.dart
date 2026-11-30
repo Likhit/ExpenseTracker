@@ -55,6 +55,9 @@ class LedgerService {
   /// Ready, or blocked on unresolved sync conflicts. See [state].
   LedgerState _state = const LedgerReady();
 
+  /// The operation holding [_exclusive], if any.
+  Completer<void>? _running;
+
   /// Fires after every successful write ([save]/[delete]), [sync], and
   /// [resolveConflicts] — used by reactivity layers (e.g. Riverpod providers)
   /// to re-read the four repositories' state. Per-view updates also fire on
@@ -75,9 +78,10 @@ class LedgerService {
         _transactions = TransactionRepository(filePath: transactionsPath),
         _viewStore = viewStore;
 
-  /// Constructs a [LedgerService] over the given JSONL paths. Ensures the
-  /// built-in Expense and Income accounts are present on disk before
-  /// returning. Register maintained views afterwards with [register]; pass a
+  /// Constructs a [LedgerService] over the given JSONL paths and runs [sync].
+  /// Ensures the built-in Expense and Income accounts are present on disk
+  /// before returning — unless [sync] found conflicts, in which case nothing
+  /// is written until they are resolved. Register maintained views afterwards with [register]; pass a
   /// [viewStore] to persist them across restarts.
   static Future<LedgerService> create({
     required String accountsPath,
@@ -93,7 +97,6 @@ class LedgerService {
       transactionsPath: transactionsPath,
       viewStore: viewStore,
     );
-    await ledger._ensureBuiltinAccounts();
     await ledger.sync();
     return ledger;
   }
@@ -197,7 +200,10 @@ class LedgerService {
   /// failure, no write happens. After a successful [Transaction] save,
   /// every registered view receives the (pre-save, post-save) pair so
   /// it can update its maintained tree.
-  Future<ValidationResult> save<T extends JsonlEntity>(T entity) async {
+  Future<ValidationResult> save<T extends JsonlEntity>(T entity) =>
+      _exclusive(() => _save(entity));
+
+  Future<ValidationResult> _save<T extends JsonlEntity>(T entity) async {
     _ensureReady();
     if (entity is Validatable) {
       final result = (entity as Validatable).validate();
@@ -209,7 +215,10 @@ class LedgerService {
   }
 
   /// Soft-deletes [entity] by appending a new version with `deleted: true`.
-  Future<void> delete<T extends JsonlEntity>(T entity) async {
+  Future<void> delete<T extends JsonlEntity>(T entity) =>
+      _exclusive(() => _delete(entity));
+
+  Future<void> _delete<T extends JsonlEntity>(T entity) async {
     _ensureReady();
     switch (entity) {
       case Account a:
@@ -230,8 +239,7 @@ class LedgerService {
   }
 
   /// Appends [entity] to its repository and, for transactions, updates and
-  /// persists the maintained views. The shared write path behind [save] and
-  /// conflict resolution; it does not validate or check [state].
+  /// persists the maintained views. Does not validate or check [state].
   Future<void> _write<T extends JsonlEntity>(T entity) async {
     switch (entity) {
       case Account a:
@@ -275,53 +283,117 @@ class LedgerService {
   }
 
   /// Scans the sync folder for conflict copies of each repository file and
-  /// merges them in (see `Repository.merge`), then brings any registered views
-  /// current over the transactions the merge appended. Run automatically by
-  /// [create]; call again when a watcher reports the folder changed.
+  /// merges them in, then brings any registered views current over the
+  /// transactions the merge appended. Run automatically by [create]; call again
+  /// when a watcher reports the folder changed.
   ///
-  /// If a merge surfaced entities edited on both sides, the ledger moves to
-  /// [LedgerConflicted] and rejects writes until [resolveConflicts]. The merged
-  /// tree provisionally reflects the other side's version of each conflict.
-  Future<void> sync() async {
-    final tipBefore = await _transactions.currentTip();
-    final conflicts = <EntityConflict>[
-      ...await _accounts.merge(),
-      ...await _categories.merge(),
-      ...await _currencies.merge(),
-      ...await _transactions.merge(),
-    ];
-    // Catch up live views over the transactions the merge appended (a no-op at
-    // startup, when no views are registered yet — register() catches those up).
-    for (final view in _viewsByName.values) {
-      await _replayInto(view, tipBefore);
+  /// If any file has entities edited on both sides, **nothing is written**: all
+  /// conflict copies stay on disk and the ledger moves to [LedgerConflicted],
+  /// rejecting writes until [resolveConflicts]. The copies are the only record
+  /// of the conflict, so a restart finds it again.
+  Future<void> sync() => _exclusive(_sync);
+
+  Future<void> _sync() async {
+    final plans = await _planMerges();
+    final conflicts = _conflictsIn(plans);
+    if (conflicts.isEmpty) {
+      await _applyMerges(plans, const {});
+      await _ensureBuiltinAccounts();
+      _state = const LedgerReady();
+    } else {
+      _state = LedgerConflicted(
+        conflicts,
+        accountPaths: await _mergedAccountPaths(plans),
+      );
     }
-    await _persistViews();
-    _state = conflicts.isEmpty ? const LedgerReady() : LedgerConflicted(conflicts);
     _changesController.add(null);
   }
 
-  /// Resolves the conflicts surfaced by a prior [sync]. [resolution] must cover
-  /// every conflict in the current [LedgerConflicted] state. Choosing
-  /// [ConflictChoice.ours] re-appends our version so it becomes current (the
-  /// merge already left theirs as the latest, so [ConflictChoice.theirs] is a
-  /// no-op). Returns the ledger to [LedgerReady].
-  Future<void> resolveConflicts(
-      Map<EntityConflict, ConflictChoice> resolution) async {
-    final state = _state;
-    if (state is! LedgerConflicted) {
-      throw StateError('No conflicts to resolve');
-    }
-    for (final conflict in state.conflicts) {
-      final choice = resolution[conflict];
-      if (choice == null) {
-        throw ArgumentError('Resolution missing for a conflict');
+  Future<List<MergePlan>> _planMerges() async {
+    final plans = <MergePlan?>[
+      await _accounts.planMerge(),
+      await _categories.planMerge(),
+      await _currencies.planMerge(),
+      await _transactions.planMerge(),
+    ];
+    return plans.nonNulls.toList();
+  }
+
+  static List<EntityConflict> _conflictsIn(List<MergePlan> plans) =>
+      [for (final plan in plans) ...plan.conflicts];
+
+  Future<void> _applyMerges(
+      List<MergePlan> plans, Set<EntityConflict> keepOurs) async {
+    if (plans.isEmpty) return;
+    final tipBefore = await _transactions.currentTip();
+    try {
+      for (final plan in plans) {
+        await plan.apply(keepOurs);
       }
-      if (choice == ConflictChoice.ours) {
-        await _write(conflict.ours as JsonlEntity);
+    } finally {
+      // Even if a later step failed, views must match what was written.
+      for (final view in _viewsByName.values) {
+        await _replayInto(view, tipBefore);
       }
+      await _persistViews();
     }
-    _state = const LedgerReady();
-    _changesController.add(null);
+  }
+
+  /// Account names as they will be after the merge, so a conflicting
+  /// transaction can name accounts that only exist in a conflict copy.
+  Future<Map<AccountId, String>> _mergedAccountPaths(
+      List<MergePlan> plans) async {
+    final merged =
+        plans.map((p) => p.merged).whereType<List<Account>>().firstOrNull ??
+            await _accounts.getAll();
+    return {for (final account in merged) account.id: account.path};
+  }
+
+  /// Resolves the conflicts in the current [LedgerConflicted] state.
+  /// [resolution] must cover every one of them; nothing is written otherwise.
+  ///
+  /// Returns true once the choices are on disk. [state] is usually
+  /// [LedgerReady] then, but is [LedgerConflicted] again if another conflict
+  /// copy is waiting. Returns false, with [state] refreshed and no choice
+  /// applied, if the files changed and these are no longer the conflicts.
+  Future<bool> resolveConflicts(
+          Map<EntityConflict, ConflictChoice> resolution) =>
+      _exclusive(() async {
+        final state = _state;
+        if (state is! LedgerConflicted) {
+          throw StateError('No conflicts to resolve');
+        }
+        if (!state.conflicts.every(resolution.containsKey)) {
+          throw ArgumentError('Resolution missing for a conflict');
+        }
+        final plans = await _planMerges();
+        if (!const SetEquality<EntityConflict>().equals(
+            _conflictsIn(plans).toSet(), state.conflicts.toSet())) {
+          await _sync();
+          return false;
+        }
+        await _applyMerges(plans, {
+          for (final MapEntry(:key, :value) in resolution.entries)
+            if (value == ConflictChoice.ours) key,
+        });
+        await _sync();
+        return true;
+      });
+
+  /// Runs [operation] once every earlier one has finished. Merging reads a
+  /// whole file and then replaces it, so a write slipping in between would be
+  /// lost — and one queued behind a [sync] must see the state it leaves.
+  Future<R> _exclusive<R>(Future<R> Function() operation) async {
+    while (_running != null) {
+      await _running!.future;
+    }
+    final running = _running = Completer<void>();
+    try {
+      return await operation();
+    } finally {
+      _running = null;
+      running.complete();
+    }
   }
 
   /// Closes the [changes] stream and each registered view's stream.

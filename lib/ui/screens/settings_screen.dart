@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/ledger_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/app_settings.dart';
+import '../../services/ledger_state.dart';
 import 'categories_screen.dart';
 import 'currencies_screen.dart';
 
@@ -118,7 +119,10 @@ class SettingsScreen extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     final ledger = await ref.read(ledgerProvider.future);
     await ledger.sync();
-    messenger.showSnackBar(const SnackBar(content: Text('Sync complete')));
+    // On a conflict, the conflict screen takes over instead.
+    if (ledger.state is LedgerReady) {
+      messenger.showSnackBar(const SnackBar(content: Text('Sync complete')));
+    }
   }
 
   Future<void> _editDefaultCurrency(
