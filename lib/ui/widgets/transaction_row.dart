@@ -1,3 +1,4 @@
+import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/account.dart';
@@ -15,6 +16,8 @@ class TransactionRow extends StatelessWidget {
   final Transaction transaction;
   final Map<AccountId, Account> accountsById;
   final Map<CurrencyCode, Currency> currenciesByCode;
+  /// When set, the amount is what this transaction did to that account.
+  final AccountId? perspective;
   final VoidCallback onTap;
   final VoidCallback onEdit;
   final VoidCallback onDuplicate;
@@ -25,6 +28,7 @@ class TransactionRow extends StatelessWidget {
     required this.transaction,
     required this.accountsById,
     required this.currenciesByCode,
+    this.perspective,
     required this.onTap,
     required this.onEdit,
     required this.onDuplicate,
@@ -60,16 +64,27 @@ class TransactionRow extends StatelessWidget {
       final fromName = from == null ? '?' : accountsById[from.accountId]?.path;
       final toName = to == null ? '?' : accountsById[to.accountId]?.path;
       subtitleText = '${fromName ?? '?'} → ${toName ?? '?'}';
+    } else if (perspective != null) {
+      // The account is already known; the category says more, unless it is
+      // standing in as the title.
+      subtitleText = transaction.description.isEmpty
+          ? null
+          : assetLeg?.categoryPath?.value;
     } else {
       subtitleText = account?.path;
     }
 
     // Transfers are neither income nor expense — money just moves between the
     // user's own accounts — so render them unsigned and in a muted color.
-    final amountText = assetLeg == null
-        ? null
-        : formatMoney(
-            isTransfer ? assetLeg.amount.abs() : assetLeg.amount, currency);
+    final String? amountText;
+    if (perspective case final id?) {
+      amountText = _effectOn(id);
+    } else {
+      amountText = assetLeg == null
+          ? null
+          : formatMoney(
+              isTransfer ? assetLeg.amount.abs() : assetLeg.amount, currency);
+    }
 
     return ListTile(
       leading: CircleAvatar(
@@ -151,6 +166,19 @@ class TransactionRow extends StatelessWidget {
     );
   }
 
+  /// Signed change to account [id], one line per currency.
+  String _effectOn(AccountId id) {
+    final sums = <CurrencyCode, Decimal>{};
+    for (final leg in transaction.legs) {
+      if (leg.accountId != id) continue;
+      sums[leg.currencyCode] =
+          (sums[leg.currencyCode] ?? Decimal.zero) + leg.amount;
+    }
+    return [
+      for (final MapEntry(:key, :value) in sums.entries)
+        formatMoney(value, currenciesByCode[key]),
+    ].join('\n');
+  }
 }
 
 enum _RowAction { edit, duplicate, delete, restore }

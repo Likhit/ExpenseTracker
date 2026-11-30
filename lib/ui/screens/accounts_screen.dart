@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/account.dart';
 import '../../providers/balances_provider.dart';
 import '../../providers/ledger_provider.dart';
+import '../account_actions.dart';
+import '../format/account_display.dart';
 import '../format/money.dart';
 import '../widgets/account_edit_dialog.dart';
 
@@ -62,7 +64,7 @@ class _AccountsList extends ConsumerWidget {
     final user = <Account>[];
     for (final a in accounts) {
       if (a.deleted && !showDeleted) continue;
-      if (a.id == Account.expenseId || a.id == Account.incomeId) {
+      if (a.isBuiltin) {
         builtins.add(a);
       } else {
         user.add(a);
@@ -169,7 +171,9 @@ class _AccountTile extends ConsumerWidget {
     if (balances != null) {
       for (final entry in balances.entries) {
         balanceWidgets.add(Text(
-          formatMoney(entry.value, currencies[entry.key]),
+          formatMoney(
+              account.type == AccountType.income ? -entry.value : entry.value,
+              currencies[entry.key]),
           style: theme.textTheme.bodyMedium,
         ));
       }
@@ -184,7 +188,7 @@ class _AccountTile extends ConsumerWidget {
         : theme.textTheme.bodyLarge;
 
     return ListTile(
-      leading: Icon(_iconFor(account.type)),
+      leading: Icon(account.type.icon),
       title: Text(account.displayName, style: titleStyle),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -228,69 +232,28 @@ class _AccountTile extends ConsumerWidget {
                   ),
               ],
             ),
-      onTap: readOnly || deleted
-          ? null
-          : () => AccountEditDialog.show(context, existing: account),
+      onTap: () => openAccount(context, account.id),
     );
   }
 
-  Future<void> _handleAction(
-      BuildContext context, WidgetRef ref, _AccountAction action) async {
+  void _handleAction(BuildContext context, WidgetRef ref, _AccountAction action) {
     switch (action) {
       case _AccountAction.edit:
-        await AccountEditDialog.show(context, existing: account);
+        editAccount(context, account);
       case _AccountAction.delete:
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: const Text('Delete account?'),
-            content: Text(
-                'Soft-delete "${account.path}". You can restore it from "Show deleted" later.'),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: const Text('Cancel')),
-              FilledButton(
-                  onPressed: () => Navigator.pop(context, true),
-                  child: const Text('Delete')),
-            ],
-          ),
-        );
-        if (confirmed != true) return;
-        final ledger = await ref.read(ledgerProvider.future);
-        await ledger.delete(account);
+        deleteAccount(context, ref, account);
       case _AccountAction.restore:
-        // Restoring = re-saving a non-deleted version with a bumped updatedAt.
-        // The repo appends a new line; latest-version-per-id reconstructs the
-        // restored state on next read.
-        final ledger = await ref.read(ledgerProvider.future);
-        await ledger.save(
-            account.copyWith(deleted: false, updatedAt: DateTime.now()));
+        restoreAccount(ref, account);
     }
   }
 }
 
 String _subtitleFor(Account a) {
-  final parts = <String>[_typeLabel(a.type)];
+  if (a.isBuiltin) return a.balanceLabel;
+  final parts = <String>[a.type.label];
   if (a.isVirtual) parts.add('virtual');
   if (a.depth > 1) parts.add(a.pathSegments.take(a.depth - 1).join('::'));
   return parts.join(' · ');
 }
-
-String _typeLabel(AccountType t) => switch (t) {
-      AccountType.asset => 'Asset',
-      AccountType.liability => 'Liability',
-      AccountType.equity => 'Equity',
-      AccountType.income => 'Income',
-      AccountType.expense => 'Expense',
-    };
-
-IconData _iconFor(AccountType t) => switch (t) {
-      AccountType.asset => Icons.account_balance_wallet_outlined,
-      AccountType.liability => Icons.credit_card_outlined,
-      AccountType.equity => Icons.savings_outlined,
-      AccountType.income => Icons.south_west,
-      AccountType.expense => Icons.north_east,
-    };
 
 enum _AccountAction { edit, delete, restore }

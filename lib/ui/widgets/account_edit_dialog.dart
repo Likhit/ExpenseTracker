@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../../models/account.dart';
 import '../../models/ids.dart';
 import '../../providers/ledger_provider.dart';
+import '../format/account_display.dart';
 
 const _uuid = Uuid();
 
@@ -142,7 +143,7 @@ class _AccountEditDialogState extends ConsumerState<AccountEditDialog> {
                 decoration: const InputDecoration(labelText: 'Type'),
                 items: [
                   for (final t in _userTypes)
-                    DropdownMenuItem(value: t, child: Text(_typeLabel(t))),
+                    DropdownMenuItem(value: t, child: Text(t.label)),
                 ],
                 onChanged: (v) => setState(() => _type = v ?? _type),
               ),
@@ -187,11 +188,3 @@ class _AccountEditDialogState extends ConsumerState<AccountEditDialog> {
     );
   }
 }
-
-String _typeLabel(AccountType t) => switch (t) {
-      AccountType.asset => 'Asset',
-      AccountType.liability => 'Liability',
-      AccountType.equity => 'Equity',
-      AccountType.income => 'Income',
-      AccountType.expense => 'Expense',
-    };

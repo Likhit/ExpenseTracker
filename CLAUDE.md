@@ -75,17 +75,20 @@ lib/
 
   ui/                               # see "UX Specification" below
     transaction_actions.dart        # add/open/edit/duplicate/delete/restore, shared by screens
+    account_actions.dart            # open/edit/delete/restore, shared by screens
     screens/
       home_screen.dart              # placeholder
       transactions_screen.dart
       transaction_details_screen.dart
       accounts_screen.dart
+      account_details_screen.dart
       reports_screen.dart           # placeholder
       settings_screen.dart
       loading_screen.dart           # splash while ledgerProvider resolves
       ledger_error_screen.dart      # ledger failed to open: retry / other folder / local only
       conflict_screen.dart          # side-by-side resolution of EntityConflicts
     widgets/
+      transactions_list.dart        # grouped list, for all or one account
       app_shell.dart                # adaptive nav (NavigationBar < 600px, NavigationRail >=)
       conflict_gate.dart            # swaps the app for ConflictScreen while conflicted
       coming_soon.dart              # shared placeholder body
